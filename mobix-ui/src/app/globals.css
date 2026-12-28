@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f3f5f4;
+  --color-surface: #ffffff;
+  --color-ink: #14201d;
+  --color-muted: #56645f;
+  --color-line: #d8dfdc;
+  --color-brand: #0b5d4e;
+  --color-brand-dark: #084539;
+  --color-tint: #dcebe6;
+  --color-sun: #f4b63f;
+  --color-danger: #ae2f26;
+  --font-sans: var(--font-geist-sans);
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-paper text-ink; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+}
+
+@layer components {
+  .control {
+    @apply w-full rounded-md border border-line bg-surface px-3 py-2 text-base text-ink sm:text-sm;
+  }
+  .table { @apply w-full min-w-max text-left text-sm; }
+  .table th { @apply border-b border-line px-4 py-3 font-medium text-muted; }
+  .table td { @apply border-b border-line px-4 py-3 align-middle; }
+  .table tr:last-child td { @apply border-b-0; }
+  .num { @apply text-right tabular-nums; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
