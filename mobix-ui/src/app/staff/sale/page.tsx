@@ -35,7 +35,10 @@ async function takePayment(order: Order, method: string, transactionId: string |
 function Receipt({ sold, onPaid, onNew }: { sold: Sold; onPaid: (sold: Sold) => void; onNew: () => void }) {
   const { order, problem } = sold;
   // The form was further down the page than the heading of the receipt.
-  useEffect(() => window.scrollTo(0, 0), []);
+  // Braces matter: scrollTo returns a promise in some browsers, and React would call it as a cleanup.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
   return (
     <>
       <PageHeader title={`Sale #${order.id} recorded`} note={<>Payment <Status value={paymentSummary(order)} /></>}>

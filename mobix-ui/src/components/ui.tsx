@@ -144,7 +144,7 @@ export function Dialog({ title, onClose, wide, children }: { title: string; onCl
     return () => dialog?.close();
   }, []);
   return (
-    <motion.dialog ref={ref} aria-label={title} onCancel={(e: React.SyntheticEvent) => { e.preventDefault(); onClose(); }}
+    <motion.dialog ref={ref} aria-label={title} onCancel={(e: React.SyntheticEvent) => { e.preventDefault(); e.stopPropagation(); onClose(); }}
       initial={{ opacity: 0, scale: 0.96, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.2 }}
       className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] ${wide ? "max-w-2xl" : "max-w-lg"} overflow-y-auto rounded-2xl bg-surface p-6 text-ink shadow-lift backdrop:bg-navy/60 backdrop:backdrop-blur-sm`}>
       <h2 className="mb-4 text-lg font-bold text-navy">{title}</h2>
