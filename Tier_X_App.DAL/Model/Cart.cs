@@ -13,14 +13,11 @@ namespace Tier_X_App.DAL.Model
         [MaxLength(100)]
         public string CustomerId { get; set; } = string.Empty;
 
-        [ForeignKey("CustomerId")]
         public ApplicationUser? Customer { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-        [Required]
-        [MaxLength(30)]
-        public string Status { get; set; } = "Active";
+        public CartStatus Status { get; set; } = CartStatus.Active;
 
         public ICollection<CartItem> CartItems { get; set; } = new List<CartItem>();
     }

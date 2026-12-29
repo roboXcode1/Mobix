@@ -1,11 +1,16 @@
 "use client";
+import { ArrowRight, MapPin, Phone, Smartphone, Store } from "lucide-react";
 import Link from "next/link";
-import { formatMoney } from "@/business/format";
 import { brandService, productService } from "@/business/services/catalogService";
 import { branchService } from "@/business/services/organisationService";
+import { HeroPhoto } from "@/components/heroPhoto";
 import { useLoad } from "@/components/hooks";
-import { ProductGrid, ProductImage } from "@/components/product";
+import { FadeIn } from "@/components/motion";
+import { ProductGrid } from "@/components/product";
 import { Empty, LinkButton, Load } from "@/components/ui";
+
+// The branches appear after loading, too late for the browser to jump to them by itself.
+const showIfLinked = (section: HTMLElement | null) => { if (location.hash === "#branches") section?.scrollIntoView(); };
 
 export default function HomePage() {
   const home = useLoad(async () => {
@@ -15,41 +20,45 @@ export default function HomePage() {
   return (
     <Load from={home}>
       {({ products, brands, branches }) => {
-        const featured = products.find((p) => p.isAvailable) ?? products[0];
         if (!branches.length)
-          return <Empty title="This showroom hasn't been set up yet">Add a company, a branch and the first manager to start.<br /><LinkButton href="/setup" className="mt-3">Set up Mobix</LinkButton></Empty>;
+          return <Empty icon={Store} title="This showroom hasn't been set up yet">Add a company, a branch and the first manager to start.<br /><LinkButton href="/setup" className="mt-3">Set up Mobix</LinkButton></Empty>;
         return (
-          <div className="space-y-12">
-            <section className="grid overflow-hidden rounded-lg bg-brand text-white md:grid-cols-2">
-              <div className="flex flex-col justify-center p-8 sm:p-12">
-                <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Your next phone, from a branch near you</h1>
-                <p className="mt-4 max-w-md text-white/85">See what each branch has in stock, then order online.</p>
-                <div className="mt-6"><LinkButton href="/products" variant="secondary">Browse phones</LinkButton></div>
-              </div>
-              {featured && (
-                <Link href={`/products/${featured.id}`} className="relative block">
-                  <ProductImage product={featured} className="h-72 md:h-[26rem]" />
-                  <span className="absolute bottom-4 left-4 rounded-md bg-surface px-3 py-2 text-sm text-ink"><strong className="font-medium">{featured.name}</strong> {formatMoney(featured.price)}</span>
-                </Link>
-              )}
+          <div className="space-y-16">
+            <section className="hero-surface grid items-center overflow-hidden rounded-3xl text-white shadow-lift lg:min-h-[32rem] lg:grid-cols-[1fr_1.1fr]">
+              <FadeIn className="min-w-0 p-7 sm:p-12 xl:p-16">
+                <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold"><Smartphone className="size-4 text-accent" aria-hidden="true" />Mobix mobile showroom</p>
+                <h1 className="mt-6 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-5xl xl:text-6xl">Find Your Next Smart Device</h1>
+                <p className="mt-5 max-w-md text-lg text-white/80">Discover the latest smartphones and experience technology with Mobix.</p>
+                <div className="mt-9 flex flex-wrap gap-3">
+                  <LinkButton href="/products" className="min-h-12 px-6">Explore Phones<ArrowRight className="size-4" aria-hidden="true" /></LinkButton>
+                  <LinkButton href="#branches" variant="secondary" className="min-h-12 px-6">Our Branches</LinkButton>
+                </div>
+              </FadeIn>
+              <FadeIn delay={0.15} className="self-stretch px-4 pb-6 lg:flex lg:items-center lg:py-6"><HeroPhoto className="mx-auto max-h-[30rem] w-full" /></FadeIn>
             </section>
             {brands.length > 0 && (
               <section>
-                <h2 className="mb-4 text-xl font-semibold">Shop by brand</h2>
-                <ul className="flex flex-wrap gap-2">
-                  {brands.map((b) => <li key={b.id}><LinkButton variant="secondary" href={`/products?brandId=${b.id}`}>{b.name}</LinkButton></li>)}
+                <h2 className="section-title mb-5">Shop by brand</h2>
+                <ul className="flex gap-3 overflow-x-auto pb-2">
+                  {brands.map((b) => (
+                    <li key={b.id} className="shrink-0">
+                      <Link href={`/products?brandId=${b.id}`} className="flex items-center gap-3 rounded-full border border-line bg-surface py-2 pr-6 pl-2 font-semibold text-navy shadow-card transition hover:-translate-y-0.5 hover:border-brand hover:shadow-lift">
+                        <span className="flex size-10 items-center justify-center rounded-full bg-navy text-white uppercase" aria-hidden="true">{b.name.charAt(0)}</span>{b.name}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </section>
             )}
             <section>
-              <div className="mb-4 flex items-baseline justify-between"><h2 className="text-xl font-semibold">Latest phones</h2><Link href="/products" className="text-sm text-brand hover:underline">See all</Link></div>
-              {products.length ? <ProductGrid products={products.slice(0, 8)} /> : <Empty title="No phones listed yet">Check back soon.</Empty>}
+              <div className="mb-5 flex items-baseline justify-between gap-3"><h2 className="section-title">Latest phones</h2><Link href="/products" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">See all<ArrowRight className="size-4" aria-hidden="true" /></Link></div>
+              {products.length ? <ProductGrid products={products.slice(0, 10)} /> : <Empty title="No phones listed yet">Check back soon.</Empty>}
             </section>
-            <section>
-              <h2 className="mb-4 text-xl font-semibold">Our branches</h2>
+            <section id="branches" ref={showIfLinked} className="scroll-mt-24">
+              <h2 className="section-title mb-5">Our branches</h2>
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {branches.map((b) => (
-                  <li key={b.id} className="border-l-4 border-sun pl-4"><p className="font-medium">{b.name}</p><p className="text-sm text-muted">{b.address}</p><a href={`tel:${b.phone}`} className="text-sm text-brand hover:underline">{b.phone}</a></li>
+                  <li key={b.id} className="rounded-2xl border border-line bg-surface p-5 shadow-card"><p className="flex items-center gap-2 font-semibold text-navy"><Store className="size-4 shrink-0 text-brand" aria-hidden="true" />{b.name}</p><p className="mt-2 flex gap-2 text-sm text-muted"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{b.address}</p><a href={`tel:${b.phone}`} className="mt-1 inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"><Phone className="size-4" aria-hidden="true" />{b.phone}</a></li>
                 ))}
               </ul>
             </section>

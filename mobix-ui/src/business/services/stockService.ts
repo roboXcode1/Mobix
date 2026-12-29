@@ -6,10 +6,10 @@ export const stockService = {
   myBranch: (onlyLow = false) => (onlyLow ? stockRepository.low(LOW_STOCK) : stockRepository.myBranch()),
   byProduct: (productId: number) => stockRepository.byProduct(productId),
 
-  async add(productId: number, quantity: number) {
-    const current = (await stockRepository.myBranch()).find((s) => s.productId === productId)?.quantity ?? 0;
+  async add(variantId: number, quantity: number) {
+    const current = (await stockRepository.myBranch()).find((s) => s.productVariantId === variantId)?.quantity ?? 0;
     requireQuantity(quantity, LIMITS.stock - current);
-    await stockRepository.add(productId, quantity);
+    await stockRepository.add(variantId, quantity);
   },
 
   async setQuantity(stock: Stock, quantity: number) {

@@ -13,6 +13,6 @@ namespace Tier_X_App.DAL.Repositories
 
         // Fresh, untracked read for access checks
         Task<ApplicationUser?> GetUserForAccess(string id);
-        Task<bool> AnyWithRole(string role);
+        Task<bool> AnyWithRole(UserRole role);
     }
 }

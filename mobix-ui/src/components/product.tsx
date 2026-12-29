@@ -1,49 +1,60 @@
 "use client";
+import { Eye, ImageOff, ListChecks, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { formatMoney } from "@/business/format";
+import { formatPriceRange } from "@/business/format";
 import type { Product } from "@/business/models";
+import { cartService } from "@/business/services/cartService";
+import { useAction } from "./hooks";
+import { useSession } from "./session";
+import { CardGrid, ShowcaseCard } from "./showcaseCard";
+import { Button, LinkButton } from "./ui";
 
-const BACKS = ["#0b5d4e", "#28476f", "#8a4b2f", "#4d4a6b", "#7a6a2c", "#3a5a40"];
-
-/** The product photo, or a drawn phone coloured by brand when there's no working image. */
-export function ProductImage({ product, className = "" }: { product: Product; className?: string }) {
+/** The product photo, or a plain placeholder when there's no working image. */
+export function ProductImage({ product, className = "", compact, plain }: { product: Product; className?: string; compact?: boolean; plain?: boolean }) {
   const [failed, setFailed] = useState("");
   const src = product.imageUrl;
   return (
-    <div className={`flex items-center justify-center overflow-hidden bg-tint ${className}`}>
+    <div className={`flex shrink-0 items-center justify-center overflow-hidden ${plain ? "bg-white" : "bg-gradient-to-br from-tint to-surface"} ${className}`}>
       {src && failed !== src ? (
         // Images can come from any host, so next/image's host allow-list doesn't fit here.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={product.name} className="h-full w-full object-contain p-4" onError={() => setFailed(src)} />
+        <img src={src} alt={product.name} loading="lazy" referrerPolicy="no-referrer" className={`h-full w-full object-contain transition-transform duration-300 group-hover:scale-105 ${compact ? "p-1" : plain ? "p-3" : "p-4"}`} onError={() => setFailed(src)} />
       ) : (
-        <svg viewBox="0 0 120 180" className="h-[78%]" role="img" aria-label={`${product.name}, no photo`}>
-          <rect x="22" y="8" width="76" height="164" rx="13" fill={BACKS[product.phoneBrandId % BACKS.length]} />
-          <rect x="30" y="16" width="32" height="42" rx="9" fill="#fff" fillOpacity=".16" />
-          <circle cx="46" cy="28" r="7.5" fill="#14201d" /><circle cx="46" cy="46" r="7.5" fill="#14201d" />
-          <circle cx="72" cy="24" r="3" fill="#f4b63f" />
-        </svg>
+        <span role="img" aria-label={`${product.name}, no photo`} className="flex flex-col items-center gap-2 text-muted/70">
+          <ImageOff className={compact ? "size-5" : "size-12"} strokeWidth={1.25} aria-hidden="true" />
+          {!compact && <span className="text-xs font-medium">No photo yet</span>}
+        </span>
       )}
     </div>
   );
 }
 
+/** The product card used wherever real products are listed. */
+/** A real phone in the showcase card style, used on the home page. */
 export function ProductCard({ product }: { product: Product }) {
+  const { user, refreshCart } = useSession();
+  const { busy, run } = useAction();
+  const href = `/products/${product.id}`;
+  // A card can only add to the cart when there is nothing to choose between.
+  const only = product.variants.length === 1 ? product.variants[0] : null;
   return (
-    <Link href={`/products/${product.id}`} className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface transition-colors hover:border-brand">
-      <ProductImage product={product} className="h-44 sm:h-52" />
-      <div className="flex flex-1 flex-col p-4">
-        <p className="text-sm text-muted">{product.phoneBrandName}</p>
-        <h3 className="font-medium break-words group-hover:text-brand">{product.name}</h3>
-        <p className="text-sm break-words text-muted">{product.model}</p>
-        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 pt-3">
-          <span className="font-semibold tabular-nums">{formatMoney(product.price)}</span>
-          <span className={`text-sm ${product.isAvailable ? "text-brand" : "text-danger"}`}>{product.isAvailable ? "In stock" : "Out of stock"}</span>
-        </div>
-      </div>
-    </Link>
+    <ShowcaseCard brand={product.brandName} category={product.categoryName}
+      name={<Link href={href} className="hover:text-brand">{product.name}</Link>}
+      price={<p className="text-xl font-extrabold break-all text-navy tabular-nums">{formatPriceRange(product.minPrice, product.maxPrice)}</p>}
+      image={<Link href={href} className="block" tabIndex={-1} aria-hidden="true"><ProductImage product={product} plain className="aspect-[6/5]" /></Link>}
+      badges={<span className={`absolute top-3 left-3 rounded-full px-2.5 py-1 text-xs font-semibold ${product.isAvailable ? "bg-success-tint text-success" : "bg-danger-tint text-danger"}`}>{product.isAvailable ? "In stock" : "Out of stock"}</span>}>
+      <LinkButton href={href} variant="secondary" className="mt-3 w-full" aria-label={`View details of ${product.name}`}><Eye className="size-4" aria-hidden="true" />View details</LinkButton>
+      {user?.role === "Customer" && product.isAvailable && (only ? (
+        <Button disabled={busy} className="mt-2 w-full" aria-label={`Add ${product.name} to cart`} onClick={async () => {
+          if (await run(() => cartService.add(only, 1), "Added to your cart")) refreshCart();
+        }}><ShoppingCart className="size-4" aria-hidden="true" />Add to cart</Button>
+      ) : (
+        <LinkButton href={href} className="mt-2 w-full" aria-label={`Choose options for ${product.name}`}><ListChecks className="size-4" aria-hidden="true" />Choose options</LinkButton>
+      ))}
+    </ShowcaseCard>
   );
 }
 export function ProductGrid({ products }: { products: Product[] }) {
-  return <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{products.map((p) => <ProductCard key={p.id} product={p} />)}</div>;
+  return <CardGrid>{products.map((p) => <ProductCard key={p.id} product={p} />)}</CardGrid>;
 }

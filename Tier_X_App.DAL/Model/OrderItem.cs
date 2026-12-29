@@ -9,24 +9,16 @@ namespace Tier_X_App.DAL.Model
         [Key]
         public int Id { get; set; }
 
-        [Required]
         public int OrderId { get; set; }
 
-        [ForeignKey("OrderId")]
         public Order? Order { get; set; }
 
-        [Required]
-        public int ProductId { get; set; }
+        public int ProductVariantId { get; set; }
 
-        [ForeignKey("ProductId")]
-        public Product? Product { get; set; }
+        public ProductVariant? ProductVariant { get; set; }
 
-        [Required]
-        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1")]
         public int Quantity { get; set; }
 
-        [Required]
-        [Column(TypeName = "decimal(18,2)")]
         public decimal UnitPrice { get; set; }
     }
 }

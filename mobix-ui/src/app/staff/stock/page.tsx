@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { variantLabel } from "@/business/format";
 import { LIMITS, LOW_STOCK } from "@/business/rules";
 import { productService } from "@/business/services/catalogService";
 import { stockService } from "@/business/services/stockService";
@@ -18,21 +19,21 @@ export default function StaffStockPage() {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} className="size-4 accent-brand" />Only low stock ({LOW_STOCK} or fewer)</label>
           {products.data && (
             <FormButton label="Add stock" title="Add stock" submit="Add stock" success="Stock added" onDone={stocks.reload} fields={[
-              { name: "productId", label: "Phone", type: "select", options: products.data.map((p) => ({ value: p.id, label: `${p.name} (${p.model})` })) },
+              { name: "variantId", label: "Phone and version", type: "select", options: products.data.flatMap((p) => p.variants.map((v) => ({ value: v.id, label: `${p.name} (${p.model}): ${variantLabel(v)}` }))) },
               { name: "quantity", label: "Units received", type: "number", min: 1, max: LIMITS.stock, hint: "Added to what your branch already has." },
-            ]} onSubmit={(v) => stockService.add(v.number("productId"), v.number("quantity"))} />
+            ]} onSubmit={(v) => stockService.add(v.number("variantId"), v.number("quantity"))} />
           )}
         </div>
       </PageHeader>
       <Load from={stocks}>
         {(list) => list.length ? (
           <TableCard>
-            <thead><tr><th>Phone</th><th>Model</th><th className="num">In stock</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Phone</th><th>Model</th><th>Version</th><th>SKU</th><th className="num">In stock</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {list.map((s) => (
                 <tr key={s.id}>
-                  <td className="font-medium">{s.productName}</td><td>{s.productModel}</td><td className={`num ${s.quantity <= LOW_STOCK ? "font-semibold text-danger" : ""}`}>{s.quantity}</td>
-                  <td className="text-right"><FormButton label="Correct count" variant="secondary" title={`Correct count: ${s.productName}`} submit="Save count" success="Count saved" onDone={stocks.reload}
+                  <td className="font-medium">{s.productName}</td><td>{s.productModel}</td><td>{variantLabel(s)}</td><td>{s.sku}</td><td className={`num ${s.quantity <= LOW_STOCK ? "font-semibold text-danger" : ""}`}>{s.quantity}</td>
+                  <td className="text-right"><FormButton label="Correct count" variant="secondary" title={`Correct count: ${s.productName} (${variantLabel(s)})`} submit="Save count" success="Count saved" onDone={stocks.reload}
                     fields={[{ name: "quantity", label: "Units in stock", type: "number", value: s.quantity, min: 0, max: LIMITS.stock, hint: "Replaces the current count." }]} onSubmit={(v) => stockService.setQuantity(s, v.number("quantity"))} /></td>
                 </tr>
               ))}

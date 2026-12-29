@@ -1,7 +1,6 @@
 import {
   branchRepository, companyRepository, dashboardRepository, employeeRepository,
 } from "@/data/repositories/organisationRepository";
-import { removeRecord } from "../errors";
 import type { BranchInput, CompanyInput, Employee, EmployeeInput, ManagerInput, User } from "../models";
 import { RuleError } from "../rules";
 
@@ -13,7 +12,7 @@ export const companyService = {
   },
   async remove(id: number) {
     if ((await branchRepository.byCompany(id)).length) throw new RuleError("Delete or move this company's branches first.");
-    await removeRecord(companyRepository.remove(id), "company");
+    await companyRepository.remove(id);
   },
 };
 
@@ -23,7 +22,7 @@ export const branchService = {
     if (id === null) await branchRepository.create(input);
     else await branchRepository.update(id, input);
   },
-  remove: (id: number) => removeRecord(branchRepository.remove(id), "branch"),
+  remove: (id: number) => branchRepository.remove(id),
 };
 
 function notYourself(employee: Employee, user: User | null) {

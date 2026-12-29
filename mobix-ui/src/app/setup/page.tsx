@@ -3,11 +3,12 @@ import { useRouter } from "next/navigation";
 import { LIMITS } from "@/business/rules";
 import { authService } from "@/business/services/authService";
 import { branchService, companyService, employeeService } from "@/business/services/organisationService";
+import { AuthShell } from "@/components/authShell";
 import { Form } from "@/components/form";
 import { useLoad } from "@/components/hooks";
 import { branchFields, companyFields, readBranch, readCompany } from "@/components/organisationForms";
 import { useSession } from "@/components/session";
-import { Card, Load, PageHeader } from "@/components/ui";
+import { Load, PageHeader } from "@/components/ui";
 
 export default function SetupPage() {
   const router = useRouter();
@@ -17,14 +18,15 @@ export default function SetupPage() {
     return { companies, branches };
   });
   return (
-    <div className="mx-auto max-w-md">
+    <AuthShell>
       <Load from={page}>
         {({ companies, branches }) => {
           const step = !companies.length ? 1 : !branches.length ? 2 : 3;
           return (
             <>
               <PageHeader title="Set up Mobix" note={`Step ${step} of 3: ${["add your company", "add your first branch", "create the first manager"][step - 1]}`} />
-              <Card key={step}>
+              <div className="mb-6 flex gap-2" aria-hidden="true">{[1, 2, 3].map((n) => <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-brand" : "bg-line"}`} />)}</div>
+              <div key={step}>
                 {step === 1 && <Form submit="Add company" fields={companyFields()} onSubmit={async (v) => { await companyService.save(null, readCompany(v)); page.reload(); }} />}
                 {step === 2 && <Form submit="Add branch" fields={branchFields(companies)} onSubmit={async (v) => { await branchService.save(null, readBranch(v)); page.reload(); }} />}
                 {step === 3 && (
@@ -40,11 +42,11 @@ export default function SetupPage() {
                     router.replace("/staff");
                   }} />
                 )}
-              </Card>
+              </div>
             </>
           );
         }}
       </Load>
-    </div>
+    </AuthShell>
   );
 }

@@ -9,32 +9,29 @@ namespace Tier_X_App.DAL.Model
         [Key]
         public int Id { get; set; }
 
-        [Required]
+        // Null for a walk-in in-store sale
         [MaxLength(100)]
-        public string CustomerId { get; set; } = string.Empty;
+        public string? CustomerId { get; set; }
 
-        [ForeignKey("CustomerId")]
         public ApplicationUser? Customer { get; set; }
 
-        [Required]
         public int BranchId { get; set; }
 
-        [ForeignKey("BranchId")]
         public Branch? Branch { get; set; }
+
+        // Set only for in-store sales
+        public int? EmployeeId { get; set; }
+
+        public Employee? Employee { get; set; }
 
         public DateTime OrderDate { get; set; } = DateTime.UtcNow;
 
-        [Required]
-        [Column(TypeName = "decimal(18,2)")]
         public decimal TotalAmount { get; set; }
 
-        [Required]
-        [MaxLength(30)]
-        public string Status { get; set; } = "Pending";
+        public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
-        [Required(ErrorMessage = "Shipping address is required")]
         [MaxLength(300)]
-        public string ShippingAddress { get; set; } = string.Empty;
+        public string? ShippingAddress { get; set; }
 
         public ICollection<OrderItem> OrderItems { get; set; } = new List<OrderItem>();
         public ICollection<Payment> Payments { get; set; } = new List<Payment>();

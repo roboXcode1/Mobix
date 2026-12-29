@@ -22,9 +22,7 @@ namespace Tier_X_App.DAL.Model
         [Required(ErrorMessage = "Password is required")]
         public string PasswordHash { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Role is required")]
-        [MaxLength(30)]
-        public string Role { get; set; } = "Customer";
+        public UserRole Role { get; set; } = UserRole.Customer;
 
         [MaxLength(30)]
         public string? Phone { get; set; }

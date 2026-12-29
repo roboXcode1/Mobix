@@ -1,9 +1,7 @@
-using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
-using Mobix.DTOs;
 using Mobix.Guard;
+using Tier_X_App.BLL.DTOs;
 using Tier_X_App.BLL.Services;
-using Tier_X_App.DAL.Model;
 
 namespace Mobix.Controllers
 {
@@ -12,102 +10,49 @@ namespace Mobix.Controllers
     public class ProductController : ControllerBase
     {
         private readonly IProductService _productService;
-        private readonly IMapper _mapper;
 
-        public ProductController(IProductService productService, IMapper mapper)
+        public ProductController(IProductService productService)
         {
             _productService = productService;
-            _mapper = mapper;
         }
+
 
         [HttpGet]
-        public async Task<IActionResult> GetProducts()
-        {
-            var products = await _productService.GetProducts();
-            return Ok(_mapper.Map<List<ProductDto>>(products));
-        }
+        public async Task<IActionResult> GetProducts() => Ok(await _productService.GetProducts());
 
+        // With variants, prices and the stock of each variant per branch
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetProductById(int id)
-        {
-            var product = await _productService.GetProductById(id);
-            if (product == null)
-            {
-                return NotFound(new { message = "Product not found" });
-            }
-
-            return Ok(_mapper.Map<ProductDto>(product));
-        }
+        public async Task<IActionResult> GetProductById(int id) => Ok(await _productService.GetProductById(id));
 
         [HttpGet("search")]
         public async Task<IActionResult> SearchProducts(
             [FromQuery] string? keyword,
             [FromQuery] int? brandId,
-            [FromQuery] int? categoryId)
-        {
-            var products = await _productService.SearchProducts(keyword, brandId, categoryId);
-            return Ok(_mapper.Map<List<ProductDto>>(products));
-        }
+            [FromQuery] int? categoryId) =>
+            Ok(await _productService.SearchProducts(keyword, brandId, categoryId));
 
         [HttpPost]
         [RoleAuthorizer("Employee")]
         public async Task<IActionResult> CreateProduct([FromBody] CreateProductDto dto)
         {
-            try
-            {
-                var product = _mapper.Map<Product>(dto);
-                await _productService.CreateProduct(product);
-                var created = await _productService.GetProductById(product.Id);
-                var result = _mapper.Map<ProductDto>(created);
-                return CreatedAtAction(nameof(GetProductById), new { id = result.Id }, result);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            var result = await _productService.CreateProduct(dto);
+            return CreatedAtAction(nameof(GetProductById), new { id = result.Id }, result);
         }
 
         [HttpPatch("{id}")]
         [RoleAuthorizer("Employee")]
-        public async Task<IActionResult> UpdateProduct(int id, [FromBody] CreateProductDto dto)
+        public async Task<IActionResult> UpdateProduct(int id, [FromBody] UpdateProductDto dto)
         {
-            try
-            {
-                var product = _mapper.Map<Product>(dto);
-                await _productService.UpdateProduct(id, product);
-                return Ok(new { message = "Product updated successfully" });
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            await _productService.UpdateProduct(id, dto);
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
         [RoleAuthorizer("Employee")]
         public async Task<IActionResult> DeleteProduct(int id)
         {
-            try
-            {
-                await _productService.DeleteProduct(id);
-                return Ok(new { message = "Product deleted successfully" });
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
+            await _productService.DeleteProduct(id);
+            return NoContent();
         }
     }
 }

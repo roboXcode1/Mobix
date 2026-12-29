@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <DefaultItemExcludes>$(DefaultItemExcludes);mobix-ui\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);mobix-ui\**;Mobix.Tests\**</DefaultItemExcludes>
     <UserSecretsId>ec334ebc-05e1-44e5-8200-b0c5f4b105b3</UserSecretsId>
   </PropertyGroup>
 

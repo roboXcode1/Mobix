@@ -9,20 +9,14 @@ namespace Tier_X_App.DAL.Model
         [Key]
         public int Id { get; set; }
 
-        [Required]
         public int CartId { get; set; }
 
-        [ForeignKey("CartId")]
         public Cart? Cart { get; set; }
 
-        [Required]
-        public int ProductId { get; set; }
+        public int ProductVariantId { get; set; }
 
-        [ForeignKey("ProductId")]
-        public Product? Product { get; set; }
+        public ProductVariant? ProductVariant { get; set; }
 
-        [Required]
-        [Range(1, int.MaxValue, ErrorMessage = "Quantity must be at least 1")]
         public int Quantity { get; set; }
     }
 }

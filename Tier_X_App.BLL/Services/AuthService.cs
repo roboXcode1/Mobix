@@ -1,4 +1,7 @@
 using System.Security.Cryptography;
+using AutoMapper;
+using Tier_X_App.BLL.DTOs;
+using Tier_X_App.BLL.Exceptions;
 using Tier_X_App.DAL.Model;
 using Tier_X_App.DAL.Repositories;
 
@@ -7,73 +10,68 @@ namespace Tier_X_App.BLL.Services
     public class AuthService : IAuthService
     {
         private readonly IApplicationUserRepository _userRepo;
+        private readonly IMapper _mapper;
 
-        public AuthService(IApplicationUserRepository userRepo)
+        public AuthService(IApplicationUserRepository userRepo, IMapper mapper)
         {
             _userRepo = userRepo;
+            _mapper = mapper;
         }
 
-        public async Task<ApplicationUser> RegisterCustomer(string name, string email, string password, string? phone)
+        public async Task<UserDto> RegisterCustomer(RegisterDto dto)
         {
-            if (string.IsNullOrWhiteSpace(name))
-                throw new ArgumentException("Name is required");
-            if (string.IsNullOrWhiteSpace(email))
-                throw new ArgumentException("Email is required");
-            if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
-                throw new ArgumentException("Password must be at least 6 characters long");
+            if (string.IsNullOrWhiteSpace(dto.Name))
+                throw new BadRequestException("Name is required");
+            if (string.IsNullOrWhiteSpace(dto.Email))
+                throw new BadRequestException("Email is required");
+            if (string.IsNullOrWhiteSpace(dto.Password) || dto.Password.Length < 6)
+                throw new BadRequestException("Password must be at least 6 characters long");
 
-            var existingUser = await _userRepo.GetUserByEmail(email.Trim().ToLower());
-            if (existingUser != null)
-            {
-                throw new InvalidOperationException("Email is already registered");
-            }
+            var email = dto.Email.Trim().ToLower();
+            if (await _userRepo.GetUserByEmail(email) != null)
+                throw new ConflictException("Email is already registered");
 
             var user = new ApplicationUser
             {
                 Id = Guid.NewGuid().ToString(),
-                Name = name.Trim(),
-                Email = email.Trim().ToLower(),
-                PasswordHash = HashPassword(password),
-                Role = "Customer",
-                Phone = phone?.Trim()
+                Name = dto.Name.Trim(),
+                Email = email,
+                PasswordHash = HashPassword(dto.Password),
+                Role = UserRole.Customer,
+                Phone = dto.Phone?.Trim()
             };
 
             await _userRepo.CreateUser(user);
-            return user;
+            return _mapper.Map<UserDto>(user);
         }
 
-        public async Task<ApplicationUser?> Login(string email, string password)
+        public async Task<UserDto> Login(LoginDto dto)
         {
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-                return null;
-
-            var user = await _userRepo.GetUserByEmail(email.Trim().ToLower());
-            if (user == null)
-                return null;
-
-            if (!VerifyPassword(password, user.PasswordHash))
-                return null;
+            var user = await _userRepo.GetUserByEmail(dto.Email.Trim().ToLower());
 
             // A removed employee keeps the user row but may no longer log in
-            if (user.Role == "Employee" && user.Employee == null)
-                return null;
+            if (user == null
+                || !VerifyPassword(dto.Password, user.PasswordHash)
+                || (user.Role == UserRole.Employee && user.Employee == null))
+            {
+                throw new UnauthorizedException("Invalid email or password");
+            }
 
-            return user;
+            return _mapper.Map<UserDto>(user);
         }
 
-        public async Task ChangePassword(string userId, string currentPassword, string newPassword)
+        public async Task ChangePassword(string userId, ChangePasswordDto dto)
         {
-            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
-                throw new ArgumentException("New password must be at least 6 characters long");
+            if (string.IsNullOrWhiteSpace(dto.NewPassword) || dto.NewPassword.Length < 6)
+                throw new BadRequestException("New password must be at least 6 characters long");
 
-            var user = await _userRepo.GetUserById(userId);
-            if (user == null)
-                throw new KeyNotFoundException("User not found");
+            var user = await _userRepo.GetUserById(userId) ?? throw new NotFoundException("User not found");
 
-            if (!VerifyPassword(currentPassword, user.PasswordHash))
-                throw new UnauthorizedAccessException("Current password is incorrect");
+            // 400, not 401: the session is still valid
+            if (!VerifyPassword(dto.CurrentPassword, user.PasswordHash))
+                throw new BadRequestException("Current password is incorrect");
 
-            user.PasswordHash = HashPassword(newPassword);
+            user.PasswordHash = HashPassword(dto.NewPassword);
             await _userRepo.UpdateUser(user);
         }
 

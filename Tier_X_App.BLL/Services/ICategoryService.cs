@@ -1,14 +1,14 @@
-using Tier_X_App.DAL.Model;
+using Tier_X_App.BLL.DTOs;
 
 namespace Tier_X_App.BLL.Services
 {
     public interface ICategoryService
     {
-        Task<IEnumerable<Category>> GetCategories();
-        Task<Category?> GetCategoryById(int id);
-        Task<IEnumerable<Category>> SearchCategories(string keyword);
-        Task CreateCategory(Category category);
-        Task UpdateCategory(int id, Category category);
+        Task<List<CategoryDto>> GetCategories();
+        Task<CategoryDto> GetCategoryById(int id);
+        Task<List<CategoryDto>> SearchCategories(string keyword);
+        Task<CategoryDto> CreateCategory(CreateCategoryDto dto);
+        Task UpdateCategory(int id, UpdateCategoryDto dto);
         Task DeleteCategory(int id);
     }
 }

@@ -92,6 +92,27 @@ namespace Tier_X_App.DAL.Migrations
                     b.ToTable("branches");
                 });
 
+            modelBuilder.Entity("Tier_X_App.DAL.Model.Brand", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("brands");
+                });
+
             modelBuilder.Entity("Tier_X_App.DAL.Model.Cart", b =>
                 {
                     b.Property<int>("Id")
@@ -117,6 +138,10 @@ namespace Tier_X_App.DAL.Migrations
 
                     b.HasIndex("CustomerId");
 
+                    b.HasIndex(new[] { "CustomerId" }, "IX_carts_CustomerId_Active")
+                        .IsUnique()
+                        .HasFilter("[Status] = N'Active'");
+
                     b.ToTable("carts");
                 });
 
@@ -131,7 +156,7 @@ namespace Tier_X_App.DAL.Migrations
                     b.Property<int>("CartId")
                         .HasColumnType("int");
 
-                    b.Property<int>("ProductId")
+                    b.Property<int>("ProductVariantId")
                         .HasColumnType("int");
 
                     b.Property<int>("Quantity")
@@ -139,9 +164,10 @@ namespace Tier_X_App.DAL.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CartId");
+                    b.HasIndex("ProductVariantId");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("CartId", "ProductVariantId")
+                        .IsUnique();
 
                     b.ToTable("cart_items");
                 });
@@ -243,15 +269,16 @@ namespace Tier_X_App.DAL.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("CustomerId")
-                        .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("OrderDate")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("ShippingAddress")
-                        .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
@@ -261,6 +288,7 @@ namespace Tier_X_App.DAL.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
@@ -268,6 +296,8 @@ namespace Tier_X_App.DAL.Migrations
                     b.HasIndex("BranchId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("EmployeeId");
 
                     b.ToTable("orders");
                 });
@@ -283,20 +313,22 @@ namespace Tier_X_App.DAL.Migrations
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
-                    b.Property<int>("ProductId")
+                    b.Property<int>("ProductVariantId")
                         .HasColumnType("int");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
 
                     b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OrderId");
+                    b.HasIndex("ProductVariantId");
 
-                    b.HasIndex("ProductId");
+                    b.HasIndex("OrderId", "ProductVariantId")
+                        .IsUnique();
 
                     b.ToTable("order_items");
                 });
@@ -310,10 +342,14 @@ namespace Tier_X_App.DAL.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("PaymentMethod")
                         .IsRequired()
@@ -340,27 +376,6 @@ namespace Tier_X_App.DAL.Migrations
                     b.ToTable("payments");
                 });
 
-            modelBuilder.Entity("Tier_X_App.DAL.Model.PhoneBrand", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("phone_brands");
-                });
-
             modelBuilder.Entity("Tier_X_App.DAL.Model.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -368,6 +383,9 @@ namespace Tier_X_App.DAL.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BrandId")
+                        .HasColumnType("int");
 
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
@@ -390,19 +408,56 @@ namespace Tier_X_App.DAL.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
-                    b.Property<int>("PhoneBrandId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("Price")
-                        .HasColumnType("decimal(18,2)");
-
                     b.HasKey("Id");
+
+                    b.HasIndex("BrandId");
 
                     b.HasIndex("CategoryId");
 
-                    b.HasIndex("PhoneBrandId");
-
                     b.ToTable("products");
+                });
+
+            modelBuilder.Entity("Tier_X_App.DAL.Model.ProductVariant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Color")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RAM")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("SKU")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Storage")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("SKU")
+                        .IsUnique();
+
+                    b.ToTable("product_variants");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.Stock", b =>
@@ -416,7 +471,7 @@ namespace Tier_X_App.DAL.Migrations
                     b.Property<int>("BranchId")
                         .HasColumnType("int");
 
-                    b.Property<int>("ProductId")
+                    b.Property<int>("ProductVariantId")
                         .HasColumnType("int");
 
                     b.Property<int>("Quantity")
@@ -426,7 +481,7 @@ namespace Tier_X_App.DAL.Migrations
 
                     b.HasIndex("BranchId");
 
-                    b.HasIndex("ProductId", "BranchId")
+                    b.HasIndex("ProductVariantId", "BranchId")
                         .IsUnique();
 
                     b.ToTable("stocks");
@@ -462,15 +517,15 @@ namespace Tier_X_App.DAL.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Tier_X_App.DAL.Model.Product", "Product")
+                    b.HasOne("Tier_X_App.DAL.Model.ProductVariant", "ProductVariant")
                         .WithMany("CartItems")
-                        .HasForeignKey("ProductId")
+                        .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Cart");
 
-                    b.Navigation("Product");
+                    b.Navigation("ProductVariant");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.Employee", b =>
@@ -503,12 +558,18 @@ namespace Tier_X_App.DAL.Migrations
                     b.HasOne("Tier_X_App.DAL.Model.ApplicationUser", "Customer")
                         .WithMany("Orders")
                         .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Tier_X_App.DAL.Model.Employee", "Employee")
+                        .WithMany("Orders")
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Branch");
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.OrderItem", b =>
@@ -519,15 +580,15 @@ namespace Tier_X_App.DAL.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Tier_X_App.DAL.Model.Product", "Product")
+                    b.HasOne("Tier_X_App.DAL.Model.ProductVariant", "ProductVariant")
                         .WithMany("OrderItems")
-                        .HasForeignKey("ProductId")
+                        .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Order");
 
-                    b.Navigation("Product");
+                    b.Navigation("ProductVariant");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.Payment", b =>
@@ -543,21 +604,32 @@ namespace Tier_X_App.DAL.Migrations
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.Product", b =>
                 {
+                    b.HasOne("Tier_X_App.DAL.Model.Brand", "Brand")
+                        .WithMany("Products")
+                        .HasForeignKey("BrandId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Tier_X_App.DAL.Model.Category", "Category")
                         .WithMany("Products")
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Tier_X_App.DAL.Model.PhoneBrand", "PhoneBrand")
-                        .WithMany("Products")
-                        .HasForeignKey("PhoneBrandId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                    b.Navigation("Brand");
 
                     b.Navigation("Category");
+                });
 
-                    b.Navigation("PhoneBrand");
+            modelBuilder.Entity("Tier_X_App.DAL.Model.ProductVariant", b =>
+                {
+                    b.HasOne("Tier_X_App.DAL.Model.Product", "Product")
+                        .WithMany("Variants")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.Stock", b =>
@@ -568,15 +640,15 @@ namespace Tier_X_App.DAL.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Tier_X_App.DAL.Model.Product", "Product")
+                    b.HasOne("Tier_X_App.DAL.Model.ProductVariant", "ProductVariant")
                         .WithMany("Stocks")
-                        .HasForeignKey("ProductId")
+                        .HasForeignKey("ProductVariantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Branch");
 
-                    b.Navigation("Product");
+                    b.Navigation("ProductVariant");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.ApplicationUser", b =>
@@ -597,6 +669,11 @@ namespace Tier_X_App.DAL.Migrations
                     b.Navigation("Stocks");
                 });
 
+            modelBuilder.Entity("Tier_X_App.DAL.Model.Brand", b =>
+                {
+                    b.Navigation("Products");
+                });
+
             modelBuilder.Entity("Tier_X_App.DAL.Model.Cart", b =>
                 {
                     b.Navigation("CartItems");
@@ -612,6 +689,11 @@ namespace Tier_X_App.DAL.Migrations
                     b.Navigation("Branches");
                 });
 
+            modelBuilder.Entity("Tier_X_App.DAL.Model.Employee", b =>
+                {
+                    b.Navigation("Orders");
+                });
+
             modelBuilder.Entity("Tier_X_App.DAL.Model.Order", b =>
                 {
                     b.Navigation("OrderItems");
@@ -619,12 +701,12 @@ namespace Tier_X_App.DAL.Migrations
                     b.Navigation("Payments");
                 });
 
-            modelBuilder.Entity("Tier_X_App.DAL.Model.PhoneBrand", b =>
+            modelBuilder.Entity("Tier_X_App.DAL.Model.Product", b =>
                 {
-                    b.Navigation("Products");
+                    b.Navigation("Variants");
                 });
 
-            modelBuilder.Entity("Tier_X_App.DAL.Model.Product", b =>
+            modelBuilder.Entity("Tier_X_App.DAL.Model.ProductVariant", b =>
                 {
                     b.Navigation("CartItems");
 

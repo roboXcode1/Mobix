@@ -1,3 +1,6 @@
+using AutoMapper;
+using Tier_X_App.BLL.DTOs;
+using Tier_X_App.BLL.Exceptions;
 using Tier_X_App.DAL.Model;
 using Tier_X_App.DAL.Repositories;
 
@@ -5,104 +8,83 @@ namespace Tier_X_App.BLL.Services
 {
     public class CartService : ICartService
     {
+        private const string CheckedOut = "Your cart has just been checked out. Refresh and try again";
+
         private readonly ICartRepository _cartRepo;
         private readonly ICartItemRepository _cartItemRepo;
-        private readonly IProductRepository _productRepo;
+        private readonly IProductVariantRepository _variantRepo;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
 
         public CartService(
             ICartRepository cartRepo,
             ICartItemRepository cartItemRepo,
-            IProductRepository productRepo)
+            IProductVariantRepository variantRepo,
+            IUnitOfWork unitOfWork,
+            IMapper mapper)
         {
             _cartRepo = cartRepo;
             _cartItemRepo = cartItemRepo;
-            _productRepo = productRepo;
+            _variantRepo = variantRepo;
+            _unitOfWork = unitOfWork;
+            _mapper = mapper;
         }
 
-        public async Task<Cart> GetOrCreateActiveCart(string customerId)
+        public async Task<CartDto> GetCart(string customerId)
         {
-            var cart = await _cartRepo.GetActiveCartByCustomerId(customerId);
-            if (cart != null)
-            {
-                return cart;
-            }
-
-            cart = new Cart
-            {
-                CustomerId = customerId,
-                CreatedAt = DateTime.UtcNow,
-                Status = "Active"
-            };
-
-            await _cartRepo.CreateCart(cart);
-            // Two first requests at once can each create a cart, so always settle on the oldest
-            return (await _cartRepo.GetActiveCartByCustomerId(customerId))!;
+            return _mapper.Map<CartDto>(await GetOrCreateActiveCart(customerId));
         }
 
-        public async Task<Cart> AddItemToCart(string customerId, int productId, int quantity)
+        public async Task<CartDto> AddItem(string customerId, AddCartItemDto dto)
         {
-            if (quantity <= 0)
-                throw new ArgumentException("Quantity must be greater than zero");
-            if (quantity > BusinessLimits.MaxCartQuantity)
-                throw new ArgumentException($"Quantity cannot be more than {BusinessLimits.MaxCartQuantity}");
+            CheckQuantity(dto.Quantity);
 
-            var product = await _productRepo.GetProductById(productId);
-            if (product == null)
-                throw new KeyNotFoundException("Product not found");
+            if (await _variantRepo.GetVariantById(dto.ProductVariantId) == null)
+                throw new NotFoundException("Product variant not found");
 
             var cart = await GetOrCreateActiveCart(customerId);
-            var existingItem = await _cartItemRepo.GetCartItemByCartAndProduct(cart.Id, productId);
 
-            if (existingItem != null)
+            // The lock makes simultaneous changes to one cart wait for each other
+            await InCart(cart.Id, async () =>
             {
-                if (existingItem.Quantity > BusinessLimits.MaxCartQuantity - quantity)
-                    throw new ArgumentException($"You cannot have more than {BusinessLimits.MaxCartQuantity} of one product in the cart");
-
-                existingItem.Quantity += quantity;
-                await _cartItemRepo.UpdateCartItem(existingItem);
-            }
-            else
-            {
-                var cartItem = new CartItem
+                var item = await _cartItemRepo.GetCartItemByCartAndVariant(cart.Id, dto.ProductVariantId);
+                if (item == null)
                 {
-                    CartId = cart.Id,
-                    ProductId = productId,
-                    Quantity = quantity
-                };
-                await _cartItemRepo.CreateCartItem(cartItem);
-            }
+                    await _cartItemRepo.CreateCartItem(new CartItem
+                    {
+                        CartId = cart.Id,
+                        ProductVariantId = dto.ProductVariantId,
+                        Quantity = dto.Quantity
+                    });
+                    return;
+                }
 
-            return (await _cartRepo.GetCartById(cart.Id))!;
+                if (item.Quantity > BusinessLimits.MaxCartQuantity - dto.Quantity)
+                    throw new BadRequestException($"You cannot have more than {BusinessLimits.MaxCartQuantity} of one product in the cart");
+
+                item.Quantity += dto.Quantity;
+                await _cartItemRepo.UpdateCartItem(item);
+            });
+
+            return await GetCart(customerId);
         }
 
-        public async Task UpdateCartItemQuantity(string customerId, int cartItemId, int quantity)
+        public async Task UpdateItemQuantity(string customerId, int cartItemId, UpdateCartItemDto dto)
         {
-            if (quantity <= 0)
-                throw new ArgumentException("Quantity must be greater than zero");
-            if (quantity > BusinessLimits.MaxCartQuantity)
-                throw new ArgumentException($"Quantity cannot be more than {BusinessLimits.MaxCartQuantity}");
+            CheckQuantity(dto.Quantity);
+            var item = await FindOwnItem(customerId, cartItemId);
 
-            var item = await _cartItemRepo.GetCartItemById(cartItemId);
-            if (item == null || item.Cart == null)
-                throw new KeyNotFoundException("Cart item not found");
-
-            if (item.Cart.CustomerId != customerId)
-                throw new UnauthorizedAccessException("You can only modify your own cart");
-
-            item.Quantity = quantity;
-            await _cartItemRepo.UpdateCartItem(item);
+            await InCart(item.CartId, async () =>
+            {
+                item.Quantity = dto.Quantity;
+                await _cartItemRepo.UpdateCartItem(item);
+            });
         }
 
-        public async Task RemoveCartItem(string customerId, int cartItemId)
+        public async Task RemoveItem(string customerId, int cartItemId)
         {
-            var item = await _cartItemRepo.GetCartItemById(cartItemId);
-            if (item == null || item.Cart == null)
-                throw new KeyNotFoundException("Cart item not found");
-
-            if (item.Cart.CustomerId != customerId)
-                throw new UnauthorizedAccessException("You can only modify your own cart");
-
-            await _cartItemRepo.DeleteCartItem(item);
+            var item = await FindOwnItem(customerId, cartItemId);
+            await InCart(item.CartId, () => _cartItemRepo.DeleteCartItem(item));
         }
 
         public async Task ClearCart(string customerId)
@@ -110,26 +92,55 @@ namespace Tier_X_App.BLL.Services
             var cart = await _cartRepo.GetActiveCartByCustomerId(customerId);
             if (cart != null)
             {
-                await _cartItemRepo.ClearCartItems(cart.Id);
+                await InCart(cart.Id, () => _cartItemRepo.ClearCartItems(cart.Id));
             }
         }
 
-        public async Task<decimal> CalculateCartTotal(string customerId)
+        private async Task<Cart> GetOrCreateActiveCart(string customerId)
         {
             var cart = await _cartRepo.GetActiveCartByCustomerId(customerId);
-            if (cart == null || cart.CartItems.Count == 0)
-                return 0m;
+            if (cart != null)
+                return cart;
 
-            decimal total = 0m;
-            foreach (var item in cart.CartItems)
+            // If two first requests race, the unique index lets one through and both read it
+            await _cartRepo.TryCreateCart(new Cart { CustomerId = customerId });
+            return await _cartRepo.GetActiveCartByCustomerId(customerId)
+                ?? throw new ConflictException("Could not open a cart. Try again");
+        }
+
+        private Task InCart(int cartId, Func<Task> work)
+        {
+            return _unitOfWork.InTransaction(async () =>
             {
-                if (item.Product != null)
-                {
-                    total += item.Product.Price * item.Quantity;
-                }
-            }
+                if (!await _cartRepo.TryLockActiveCart(cartId))
+                    throw new ConflictException(CheckedOut);
 
-            return total;
+                await work();
+            });
+        }
+
+        private async Task<CartItem> FindOwnItem(string customerId, int cartItemId)
+        {
+            var item = await _cartItemRepo.GetCartItemById(cartItemId);
+            if (item?.Cart == null)
+                throw new NotFoundException("Cart item not found");
+
+            if (item.Cart.CustomerId != customerId)
+                throw new ForbiddenException("You can only modify your own cart");
+
+            // Items of completed carts are history
+            if (item.Cart.Status != CartStatus.Active)
+                throw new NotFoundException("Cart item not found");
+
+            return item;
+        }
+
+        private static void CheckQuantity(int quantity)
+        {
+            if (quantity <= 0)
+                throw new BadRequestException("Quantity must be greater than zero");
+            if (quantity > BusinessLimits.MaxCartQuantity)
+                throw new BadRequestException($"Quantity cannot be more than {BusinessLimits.MaxCartQuantity}");
         }
     }
 }

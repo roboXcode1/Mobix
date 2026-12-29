@@ -4,18 +4,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { LIMITS } from "@/business/rules";
 import { authService } from "@/business/services/authService";
+import { AuthShell } from "@/components/authShell";
 import { Form } from "@/components/form";
 import { useSession } from "@/components/session";
-import { Card, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 
 function Register() {
   const router = useRouter();
   const next = useSearchParams().get("next");
   const { setUser } = useSession();
   return (
-    <div className="mx-auto max-w-sm">
-      <PageHeader title="Create your account" />
-      <Card>
+    <AuthShell>
+      <PageHeader title="Create your account" note="Order phones from your nearest branch." />
         <Form submit="Create account" success="Welcome to Mobix" fields={[
           { name: "name", label: "Name", maxLength: LIMITS.name, autoComplete: "name" },
           { name: "email", label: "Email", type: "email", maxLength: LIMITS.email, autoComplete: "email" },
@@ -26,9 +26,8 @@ function Register() {
           setUser(user);
           router.replace(authService.safeRedirect(next, user));
         }} />
-      </Card>
-      <p className="mt-4 text-center text-sm">Already have an account? <Link className="text-brand underline" href="/login">Log in</Link></p>
-    </div>
+      <p className="mt-6 text-center text-sm">Already have an account? <Link className="font-semibold text-brand hover:underline" href="/login">Log in</Link></p>
+    </AuthShell>
   );
 }
 export default function RegisterPage() {

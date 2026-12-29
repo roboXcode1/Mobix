@@ -2,4 +2,5 @@
   <Project Path="Mobix.csproj" />
   <Project Path="Tier_X_App.BLL/Tier_X_App.BLL.csproj" />
   <Project Path="Tier_X_App.DAL/Tier_X_App.DAL.csproj" />
+  <Project Path="Mobix.Tests/Mobix.Tests.csproj" />
 </Solution>

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Tier_X_App.BLL.DTOs;
 using Tier_X_App.BLL.Services;
-using Tier_X_App.DAL.Model;
 
 namespace Mobix.Guard
 {
@@ -11,10 +11,10 @@ namespace Mobix.Guard
 
         // Reads the user from the database once per request, so removed or demoted staff
         // lose access straight away instead of when their session ends.
-        public static async Task<ApplicationUser?> GetUser(HttpContext context)
+        public static async Task<UserDto?> GetUser(HttpContext context)
         {
             if (context.Items.TryGetValue(CacheKey, out var cached))
-                return (ApplicationUser?)cached;
+                return (UserDto?)cached;
 
             var userId = context.Session.GetString("UserId");
             if (string.IsNullOrEmpty(userId))
@@ -30,10 +30,10 @@ namespace Mobix.Guard
             else
             {
                 context.Session.SetString("Role", user.Role);
-                if (user.Employee != null)
+                if (user.BranchId != null)
                 {
-                    context.Session.SetString("BranchId", user.Employee.BranchId.ToString());
-                    context.Session.SetString("Designation", user.Employee.Designation);
+                    context.Session.SetString("BranchId", user.BranchId.Value.ToString());
+                    context.Session.SetString("Designation", user.Designation!);
                 }
             }
 
@@ -41,16 +41,11 @@ namespace Mobix.Guard
             return user;
         }
 
-        public static bool IsBranchManager(ApplicationUser? user)
-        {
-            return user?.Role == "Employee"
-                && string.Equals(user.Employee?.Designation, "Branch Manager", StringComparison.OrdinalIgnoreCase);
-        }
+        // The signed-in user, on actions guarded by one of the authorizers below
+        public static UserDto CurrentUser(this HttpContext context) => (UserDto)context.Items[CacheKey]!;
 
-        public static async Task<bool> IsBranchManager(HttpContext context)
-        {
-            return IsBranchManager(await GetUser(context));
-        }
+        // The signed-in employee's branch
+        public static int CurrentBranchId(this HttpContext context) => context.CurrentUser().BranchId!.Value;
     }
 
     public class SessionAuthorizer : ActionFilterAttribute
@@ -75,7 +70,7 @@ namespace Mobix.Guard
         }
 
         // Returns why the user is refused, or null when allowed
-        protected virtual string? Check(ApplicationUser user) => null;
+        protected virtual string? Check(UserDto user) => null;
     }
 
     public class RoleAuthorizer : SessionAuthorizer
@@ -87,13 +82,13 @@ namespace Mobix.Guard
             _roles = roles;
         }
 
-        protected override string? Check(ApplicationUser user) =>
+        protected override string? Check(UserDto user) =>
             _roles.Contains(user.Role) ? null : "Forbidden: insufficient role permissions";
     }
 
     public class BranchManagerAuthorizer : SessionAuthorizer
     {
-        protected override string? Check(ApplicationUser user) =>
-            SessionAccess.IsBranchManager(user) ? null : "Forbidden: Branch Manager access required";
+        protected override string? Check(UserDto user) =>
+            Access.IsBranchManager(user) ? null : "Forbidden: Branch Manager access required";
     }
 }

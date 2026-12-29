@@ -1,4 +1,4 @@
-// Shapes returned by the Mobix API. Keep in step with the C# classes in /DTOs.
+// Shapes returned by the Mobix API. Keep in step with the C# classes in Tier_X_App.BLL/DTOs.
 export interface User {
   id: string; name: string; email: string; role: "Customer" | "Employee"; phone: string | null;
   employeeId: number | null; branchId: number | null; designation: string | null;
@@ -10,26 +10,32 @@ export interface Employee {
   branchId: number; branchName: string | null; designation: string;
 }
 export interface NamedItem { id: number; name: string }
+export interface BranchStock { branchId: number; branchName: string | null; quantity: number }
+/** What tells one version of a product from another. */
+export interface VariantAttributes { sku: string; color: string; ram: string | null; storage: string | null }
+export interface ProductVariant extends VariantAttributes {
+  id: number; productId: number; productName: string | null; price: number; totalAvailableStock: number; stocks: BranchStock[];
+}
 export interface Product {
-  id: number; name: string; model: string; price: number; description: string | null; imageUrl: string | null;
-  phoneBrandId: number; phoneBrandName: string | null; categoryId: number; categoryName: string | null;
-  totalAvailableStock: number; isAvailable: boolean;
+  id: number; name: string; model: string; description: string | null; imageUrl: string | null;
+  brandId: number; brandName: string | null; categoryId: number; categoryName: string | null;
+  minPrice: number; maxPrice: number; totalAvailableStock: number; isAvailable: boolean; variants: ProductVariant[];
 }
-export interface Stock {
-  id: number; productId: number; productName: string | null; productModel: string | null;
-  branchId: number; branchName: string | null; quantity: number;
+export interface Stock extends VariantAttributes {
+  id: number; productVariantId: number; productId: number; productName: string | null; productModel: string | null;
+  price: number; branchId: number; branchName: string | null; quantity: number;
 }
-export interface LineItem {
-  id: number; productId: number; productName: string | null; productModel: string | null;
+export interface LineItem extends VariantAttributes {
+  id: number; productVariantId: number; productId: number; productName: string | null; productModel: string | null;
   unitPrice: number; quantity: number; subtotal: number;
 }
 export interface Cart { id: number; customerId: string; createdAt: string; status: string; items: LineItem[]; totalAmount: number }
 export type OrderStatus = "Pending" | "Confirmed" | "Processing" | "Shipped" | "Delivered" | "Rejected" | "Cancelled";
 export type PaymentStatus = "Pending" | "Paid" | "Failed" | "Refunded" | "Cancelled";
-export interface Payment { id: number; orderId: number; amount: number; paymentMethod: string; transactionId: string | null; status: PaymentStatus }
+export interface Payment { id: number; orderId: number; amount: number; paymentMethod: string; transactionId: string | null; status: PaymentStatus; paidAt: string | null }
 export interface Order {
-  id: number; customerId: string; customerName: string | null; branchId: number; branchName: string | null;
-  orderDate: string; totalAmount: number; status: OrderStatus; shippingAddress: string; orderItems: LineItem[]; payments: Payment[];
+  id: number; customerId: string | null; customerName: string | null; branchId: number; branchName: string | null;
+  employeeId: number | null; employeeName: string | null; orderDate: string; totalAmount: number; status: OrderStatus; shippingAddress: string | null; orderItems: LineItem[]; payments: Payment[];
 }
 export interface CustomerDashboard {
   totalOrders: number; pendingOrders: number; completedOrders: number; cartItemCount: number;
@@ -48,9 +54,12 @@ export interface ManagerDashboard {
 export type CompanyInput = Omit<Company, "id">;
 export type BranchInput = Omit<Branch, "id" | "companyName">;
 export interface ProductInput {
-  name: string; model: string; price: number; description: string | null; imageUrl: string | null; phoneBrandId: number; categoryId: number;
+  name: string; model: string; description: string | null; imageUrl: string | null; brandId: number; categoryId: number;
 }
+export type VariantInput = VariantAttributes & { price: number };
+export type NewProductInput = ProductInput & { variants: VariantInput[] };
 export interface RegisterInput { name: string; email: string; password: string; phone: string | null }
 export interface EmployeeInput extends RegisterInput { designation: string }
 export interface ManagerInput extends RegisterInput { branchId: number }
+export interface SaleItemInput { productVariantId: number; quantity: number }
 export interface PaymentInput { orderId: number; paymentMethod: string; transactionId: string | null }

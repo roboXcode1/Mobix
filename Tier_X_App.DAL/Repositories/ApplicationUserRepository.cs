@@ -59,7 +59,7 @@ namespace Tier_X_App.DAL.Repositories
                 .FirstOrDefaultAsync(u => u.Id == id);
         }
 
-        public async Task<bool> AnyWithRole(string role)
+        public async Task<bool> AnyWithRole(UserRole role)
         {
             return await _context.ApplicationUsers.AnyAsync(u => u.Role == role);
         }

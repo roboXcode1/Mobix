@@ -13,49 +13,40 @@ namespace Tier_X_App.DAL.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<Payment>> GetPayments()
+        private IQueryable<Payment> WithOrder()
         {
-            return await _context.Payments
-                .Include(p => p.Order)
-                .ToListAsync();
+            return _context.Payments.AsNoTracking().Include(p => p.Order);
         }
 
         public async Task<Payment?> GetPaymentById(int id)
         {
-            return await _context.Payments
-                .Include(p => p.Order)
-                .FirstOrDefaultAsync(p => p.Id == id);
+            return await WithOrder().FirstOrDefaultAsync(p => p.Id == id);
         }
 
         public async Task<IEnumerable<Payment>> GetPaymentsByOrderId(int orderId)
         {
-            return await _context.Payments
-                .Include(p => p.Order)
-                .Where(p => p.OrderId == orderId)
-                .ToListAsync();
+            return await WithOrder().Where(p => p.OrderId == orderId).OrderBy(p => p.Id).ToListAsync();
         }
 
         public async Task<IEnumerable<Payment>> GetPaymentsByCustomerId(string customerId)
         {
-            return await _context.Payments
-                .Include(p => p.Order)
-                .Where(p => p.Order != null && p.Order.CustomerId == customerId)
+            return await WithOrder()
+                .Where(p => p.Order!.CustomerId == customerId)
+                .OrderByDescending(p => p.Id)
                 .ToListAsync();
         }
 
         public async Task<IEnumerable<Payment>> GetPaymentsByBranchId(int branchId)
         {
-            return await _context.Payments
-                .Include(p => p.Order)
-                .Where(p => p.Order != null && p.Order.BranchId == branchId)
+            return await WithOrder()
+                .Where(p => p.Order!.BranchId == branchId)
+                .OrderByDescending(p => p.Id)
                 .ToListAsync();
         }
 
-        public async Task<Payment?> GetPaymentByTransactionId(string transactionId)
+        public async Task<bool> TransactionIdExists(string transactionId)
         {
-            return await _context.Payments
-                .Include(p => p.Order)
-                .FirstOrDefaultAsync(p => p.TransactionId == transactionId);
+            return await _context.Payments.AnyAsync(p => p.TransactionId == transactionId);
         }
 
         public async Task CreatePayment(Payment payment)
@@ -64,30 +55,34 @@ namespace Tier_X_App.DAL.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task UpdatePayment(Payment payment)
-        {
-            // Already tracked: saves only the changed columns
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task<bool> HasPaymentWithStatus(int orderId, params string[] statuses)
+        public async Task<bool> HasPaymentWithStatus(int orderId, params PaymentStatus[] statuses)
         {
             var wanted = statuses.ToList();
             return await _context.Payments.AnyAsync(p => p.OrderId == orderId && wanted.Contains(p.Status));
         }
 
-        public async Task<bool> TryChangeStatus(int id, string fromStatus, string toStatus)
+        public async Task<decimal> SumAmounts(int orderId, params PaymentStatus[] statuses)
+        {
+            var wanted = statuses.ToList();
+            return await _context.Payments
+                .Where(p => p.OrderId == orderId && wanted.Contains(p.Status))
+                .SumAsync(p => p.Amount);
+        }
+
+        public async Task<bool> TryChangeStatus(int id, PaymentStatus fromStatus, PaymentStatus toStatus, DateTime? paidAt)
         {
             return await _context.Payments
                 .Where(p => p.Id == id && p.Status == fromStatus)
-                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, toStatus)) == 1;
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(p => p.Status, toStatus)
+                    .SetProperty(p => p.PaidAt, p => paidAt ?? p.PaidAt)) == 1;
         }
 
         public async Task CancelPendingPayments(int orderId)
         {
             await _context.Payments
-                .Where(p => p.OrderId == orderId && p.Status == "Pending")
-                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, "Cancelled"));
+                .Where(p => p.OrderId == orderId && p.Status == PaymentStatus.Pending)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, PaymentStatus.Cancelled));
         }
     }
 }

@@ -4,17 +4,17 @@ namespace Tier_X_App.DAL.Repositories
 {
     public interface IPaymentRepository
     {
-        Task<IEnumerable<Payment>> GetPayments();
+        // With its order
         Task<Payment?> GetPaymentById(int id);
         Task<IEnumerable<Payment>> GetPaymentsByOrderId(int orderId);
         Task<IEnumerable<Payment>> GetPaymentsByCustomerId(string customerId);
         Task<IEnumerable<Payment>> GetPaymentsByBranchId(int branchId);
-        Task<Payment?> GetPaymentByTransactionId(string transactionId);
+        Task<bool> TransactionIdExists(string transactionId);
         Task CreatePayment(Payment payment);
-        Task UpdatePayment(Payment payment);
 
-        Task<bool> HasPaymentWithStatus(int orderId, params string[] statuses);
-        Task<bool> TryChangeStatus(int id, string fromStatus, string toStatus);
+        Task<bool> HasPaymentWithStatus(int orderId, params PaymentStatus[] statuses);
+        Task<decimal> SumAmounts(int orderId, params PaymentStatus[] statuses);
+        Task<bool> TryChangeStatus(int id, PaymentStatus fromStatus, PaymentStatus toStatus, DateTime? paidAt);
         Task CancelPendingPayments(int orderId);
     }
 }

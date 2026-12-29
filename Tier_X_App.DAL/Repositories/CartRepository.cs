@@ -13,39 +13,42 @@ namespace Tier_X_App.DAL.Repositories
             _context = context;
         }
 
-        public async Task<Cart?> GetCartById(int id)
-        {
-            return await _context.Carts
-                .Include(c => c.CartItems)
-                .ThenInclude(ci => ci.Product)
-                .FirstOrDefaultAsync(c => c.Id == id);
-        }
-
         public async Task<Cart?> GetActiveCartByCustomerId(string customerId)
         {
-            return await _context.Carts
+            return await _context.Carts.AsNoTracking()
                 .Include(c => c.CartItems)
-                .ThenInclude(ci => ci.Product)
-                .OrderBy(c => c.Id)
-                .FirstOrDefaultAsync(c => c.CustomerId == customerId && c.Status == "Active");
+                .ThenInclude(ci => ci.ProductVariant)
+                .ThenInclude(v => v!.Product)
+                .FirstOrDefaultAsync(c => c.CustomerId == customerId && c.Status == CartStatus.Active);
         }
 
-        public async Task CreateCart(Cart cart)
+        public async Task<bool> TryCreateCart(Cart cart)
         {
             await _context.Carts.AddAsync(cart);
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+                return true;
+            }
+            catch (DataConflictException)
+            {
+                _context.Entry(cart).State = EntityState.Detached;
+                return false;
+            }
         }
 
-        public async Task UpdateCart(Cart cart)
+        public async Task<bool> TryLockActiveCart(int cartId)
         {
-            // Already tracked: saves only the changed columns
-            await _context.SaveChangesAsync();
+            return await _context.Carts
+                .Where(c => c.Id == cartId && c.Status == CartStatus.Active)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.Status, CartStatus.Active)) == 1;
         }
 
-        public async Task DeleteCart(Cart cart)
+        public async Task<bool> TryCompleteCart(int cartId)
         {
-            _context.Carts.Remove(cart);
-            await _context.SaveChangesAsync();
+            return await _context.Carts
+                .Where(c => c.Id == cartId && c.Status == CartStatus.Active)
+                .ExecuteUpdateAsync(u => u.SetProperty(c => c.Status, CartStatus.Completed)) == 1;
         }
     }
 }

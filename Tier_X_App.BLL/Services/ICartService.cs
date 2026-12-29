@@ -1,14 +1,13 @@
-using Tier_X_App.DAL.Model;
+using Tier_X_App.BLL.DTOs;
 
 namespace Tier_X_App.BLL.Services
 {
     public interface ICartService
     {
-        Task<Cart> GetOrCreateActiveCart(string customerId);
-        Task<Cart> AddItemToCart(string customerId, int productId, int quantity);
-        Task UpdateCartItemQuantity(string customerId, int cartItemId, int quantity);
-        Task RemoveCartItem(string customerId, int cartItemId);
+        Task<CartDto> GetCart(string customerId);
+        Task<CartDto> AddItem(string customerId, AddCartItemDto dto);
+        Task UpdateItemQuantity(string customerId, int cartItemId, UpdateCartItemDto dto);
+        Task RemoveItem(string customerId, int cartItemId);
         Task ClearCart(string customerId);
-        Task<decimal> CalculateCartTotal(string customerId);
     }
 }

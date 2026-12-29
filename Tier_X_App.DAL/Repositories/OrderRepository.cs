@@ -13,36 +13,28 @@ namespace Tier_X_App.DAL.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<Order>> GetOrders()
+        private IQueryable<Order> WithDetails()
         {
-            return await _context.Orders
+            return _context.Orders.AsNoTracking()
                 .Include(o => o.Customer)
                 .Include(o => o.Branch)
+                .Include(o => o.Employee)
+                .ThenInclude(e => e!.User)
                 .Include(o => o.OrderItems)
-                .ThenInclude(oi => oi.Product)
+                .ThenInclude(oi => oi.ProductVariant)
+                .ThenInclude(v => v!.Product)
                 .Include(o => o.Payments)
-                .OrderByDescending(o => o.OrderDate)
-                .ToListAsync();
+                .AsSplitQuery();
         }
 
         public async Task<Order?> GetOrderById(int id)
         {
-            return await _context.Orders
-                .Include(o => o.Customer)
-                .Include(o => o.Branch)
-                .Include(o => o.OrderItems)
-                .ThenInclude(oi => oi.Product)
-                .Include(o => o.Payments)
-                .FirstOrDefaultAsync(o => o.Id == id);
+            return await WithDetails().FirstOrDefaultAsync(o => o.Id == id);
         }
 
         public async Task<IEnumerable<Order>> GetOrdersByCustomerId(string customerId)
         {
-            return await _context.Orders
-                .Include(o => o.Branch)
-                .Include(o => o.OrderItems)
-                .ThenInclude(oi => oi.Product)
-                .Include(o => o.Payments)
+            return await WithDetails()
                 .Where(o => o.CustomerId == customerId)
                 .OrderByDescending(o => o.OrderDate)
                 .ToListAsync();
@@ -50,12 +42,7 @@ namespace Tier_X_App.DAL.Repositories
 
         public async Task<IEnumerable<Order>> GetOrdersByBranchId(int branchId)
         {
-            return await _context.Orders
-                .Include(o => o.Customer)
-                .Include(o => o.Branch)
-                .Include(o => o.OrderItems)
-                .ThenInclude(oi => oi.Product)
-                .Include(o => o.Payments)
+            return await WithDetails()
                 .Where(o => o.BranchId == branchId)
                 .OrderByDescending(o => o.OrderDate)
                 .ToListAsync();
@@ -67,19 +54,7 @@ namespace Tier_X_App.DAL.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task UpdateOrder(Order order)
-        {
-            // Already tracked: saves only the changed columns
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task DeleteOrder(Order order)
-        {
-            _context.Orders.Remove(order);
-            await _context.SaveChangesAsync();
-        }
-
-        public async Task<bool> TryChangeStatus(int id, string fromStatus, string toStatus)
+        public async Task<bool> TryChangeStatus(int id, OrderStatus fromStatus, OrderStatus toStatus)
         {
             return await _context.Orders
                 .Where(o => o.Id == id && o.Status == fromStatus)
@@ -89,7 +64,7 @@ namespace Tier_X_App.DAL.Repositories
         public async Task<bool> TryLockOpenOrder(int id)
         {
             return await _context.Orders
-                .Where(o => o.Id == id && o.Status != "Cancelled" && o.Status != "Rejected")
+                .Where(o => o.Id == id && o.Status != OrderStatus.Cancelled && o.Status != OrderStatus.Rejected)
                 .ExecuteUpdateAsync(u => u.SetProperty(o => o.Status, o => o.Status)) == 1;
         }
     }

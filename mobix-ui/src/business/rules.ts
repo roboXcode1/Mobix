@@ -6,12 +6,20 @@ export class RuleError extends Error {}
 /** Column sizes from the C# models, used as input limits. */
 export const LIMITS = {
   name: 100, email: 100, phone: 30, address: 300, title: 150, model: 100, designation: 50,
-  description: 1000, imageUrl: 500, paymentMethod: 50, transactionId: 100, stock: 1_000_000, price: 100_000_000,
+  description: 1000, imageUrl: 500, transactionId: 100, sku: 64, color: 50, spec: 30, stock: 1_000_000, price: 100_000_000,
 } as const;
 
 export const MANAGER = "Branch Manager";
 export const LOW_STOCK = 5;
-export const PAYMENT_METHODS = ["Cash on delivery", "Card", "Mobile banking", "Bank transfer"];
+// The names are the API's; the labels are for people.
+export const PAYMENT_METHODS = [
+  { value: "Cash", label: "Cash on delivery" },
+  { value: "Card", label: "Card" },
+  { value: "MobileBanking", label: "Mobile banking" },
+  { value: "BankTransfer", label: "Bank transfer" },
+];
+export const paymentMethodLabel = (method: string) =>
+  method === "Cash" ? "Cash" : (PAYMENT_METHODS.find((m) => m.value === method)?.label ?? method);
 
 export const isManager = (user: User | null) =>
   user?.role === "Employee" && user.designation?.toLowerCase() === MANAGER.toLowerCase();
@@ -26,7 +34,7 @@ const ORDER_STEPS: Record<OrderStatus, OrderStatus[]> = {
 };
 export const nextOrderStatuses = (status: OrderStatus) => ORDER_STEPS[status] ?? [];
 
-// The API accepts any payment status change, so the sensible ones are defined here.
+// Same transitions as PaymentService.AllowedTransitions in the BLL.
 const PAYMENT_STEPS: Record<PaymentStatus, PaymentStatus[]> = {
   Pending: ["Paid", "Failed", "Cancelled"],
   Paid: ["Refunded"],
@@ -37,12 +45,24 @@ export const nextPaymentStatuses = (status: PaymentStatus) => PAYMENT_STEPS[stat
 export const isClosed = (order: Order) => order.status === "Cancelled" || order.status === "Rejected";
 export const findPaid = (order: Order): Payment | undefined => order.payments.find((p) => p.status === "Paid");
 export const canCancel = (order: Order) => order.status === "Pending" && !findPaid(order);
-export const canPay = (order: Order) =>
-  !isClosed(order) && !order.payments.some((p) => p.status === "Paid" || p.status === "Pending");
+const totalOf = (order: Order, ...statuses: PaymentStatus[]) =>
+  order.payments.filter((p) => statuses.includes(p.status)).reduce((sum, p) => sum + p.amount, 0);
+// Worked out in cents, so that 0.1 + 0.2 leaves nothing over.
+const shortfall = (order: Order, paid: number) => Math.max(0, Math.round((order.totalAmount - paid) * 100)) / 100;
 
-export function paymentSummary(order: Order): PaymentStatus | "Unpaid" {
-  if (findPaid(order)) return "Paid";
-  return order.payments.some((p) => p.status === "Pending") ? "Pending" : (order.payments.at(-1)?.status ?? "Unpaid");
+/** What no payment, waiting or completed, covers yet. */
+export const amountDue = (order: Order) => shortfall(order, totalOf(order, "Pending", "Paid"));
+export const canPay = (order: Order) => !isClosed(order) && amountDue(order) > 0;
+
+export function paymentSummary(order: Order): PaymentStatus | "Unpaid" | "Part paid" {
+  if (findPaid(order) && shortfall(order, totalOf(order, "Paid")) === 0) return "Paid";
+  if (order.payments.some((p) => p.status === "Pending")) return "Pending";
+  if (findPaid(order)) return "Part paid";
+  return order.payments.at(-1)?.status ?? "Unpaid";
+}
+
+export function requireTransactionId(method: string, transactionId: string | null) {
+  if (method !== "Cash" && !transactionId) throw new RuleError("Enter the transaction ID. Only cash payments can leave it blank.");
 }
 
 /** Ids come from the address bar, so they can be anything. */

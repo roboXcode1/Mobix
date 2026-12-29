@@ -1,9 +1,7 @@
-using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
-using Mobix.DTOs;
 using Mobix.Guard;
+using Tier_X_App.BLL.DTOs;
 using Tier_X_App.BLL.Services;
-using Tier_X_App.DAL.Model;
 
 namespace Mobix.Controllers
 {
@@ -12,98 +10,45 @@ namespace Mobix.Controllers
     public class BranchController : ControllerBase
     {
         private readonly IBranchService _branchService;
-        private readonly IMapper _mapper;
 
-        public BranchController(IBranchService branchService, IMapper mapper)
+        public BranchController(IBranchService branchService)
         {
             _branchService = branchService;
-            _mapper = mapper;
         }
+
 
         [HttpGet]
-        public async Task<IActionResult> GetBranches()
-        {
-            var branches = await _branchService.GetBranches();
-            return Ok(_mapper.Map<List<BranchDto>>(branches));
-        }
+        public async Task<IActionResult> GetBranches() => Ok(await _branchService.GetBranches());
 
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetBranchById(int id)
-        {
-            var branch = await _branchService.GetBranchById(id);
-            if (branch == null)
-            {
-                return NotFound(new { message = "Branch not found" });
-            }
-
-            return Ok(_mapper.Map<BranchDto>(branch));
-        }
+        public async Task<IActionResult> GetBranchById(int id) => Ok(await _branchService.GetBranchById(id));
 
         [HttpGet("company/{companyId}")]
-        public async Task<IActionResult> GetBranchesByCompanyId(int companyId)
-        {
-            var branches = await _branchService.GetBranchesByCompanyId(companyId);
-            return Ok(_mapper.Map<List<BranchDto>>(branches));
-        }
+        public async Task<IActionResult> GetBranchesByCompanyId(int companyId) =>
+            Ok(await _branchService.GetBranchesByCompanyId(companyId));
 
+        // No attribute: the service allows the very first one without a login
         [HttpPost]
         public async Task<IActionResult> CreateBranch([FromBody] CreateBranchDto dto)
         {
-            var existingBranches = await _branchService.GetBranches();
-            if (existingBranches.Any())
-            {
-                if (!await SessionAccess.IsBranchManager(HttpContext))
-                {
-                    return StatusCode(403, new { message = "Forbidden: Branch Manager access required" });
-                }
-            }
-
-            try
-            {
-                var branch = _mapper.Map<Branch>(dto);
-                await _branchService.CreateBranch(branch);
-                var result = _mapper.Map<BranchDto>(branch);
-                return CreatedAtAction(nameof(GetBranchById), new { id = result.Id }, result);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
+            var result = await _branchService.CreateBranch(dto, await SessionAccess.GetUser(HttpContext));
+            return CreatedAtAction(nameof(GetBranchById), new { id = result.Id }, result);
         }
 
         [HttpPatch("{id}")]
         [BranchManagerAuthorizer]
-        public async Task<IActionResult> UpdateBranch(int id, [FromBody] CreateBranchDto dto)
+        public async Task<IActionResult> UpdateBranch(int id, [FromBody] UpdateBranchDto dto)
         {
-            try
-            {
-                var branch = _mapper.Map<Branch>(dto);
-                await _branchService.UpdateBranch(id, branch);
-                return Ok(new { message = "Branch updated successfully" });
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
+            await _branchService.UpdateBranch(id, dto);
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> DeleteBranch(int id)
         {
-            try
-            {
-                await _branchService.DeleteBranch(id);
-                return Ok(new { message = "Branch deleted successfully" });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
+            await _branchService.DeleteBranch(id);
+            return NoContent();
         }
     }
 }

@@ -1,8 +1,10 @@
 "use client";
+import { LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { errorMessage } from "@/business/errors";
+import { ImageUrlInput } from "./imageUrlInput";
 import { useToast } from "./toast";
-import { Button, Dialog } from "./ui";
+import { ActionIcon, Button, Dialog } from "./ui";
 
 export interface FieldSpec {
   name: string;
@@ -18,6 +20,9 @@ export interface FieldSpec {
   options?: { value: string | number; label: string }[];
   hint?: string;
   autoComplete?: string;
+  placeholder?: string;
+  /** Shows the picture a link field points to. */
+  preview?: boolean;
 }
 
 /** Form values, read as text, optional text (null when blank) or number. */
@@ -33,14 +38,14 @@ export class Values {
 
 export function Field({ spec }: { spec: FieldSpec }) {
   const id = useId();
-  const { name, label, type = "text", value, optional, options, hint, ...rest } = spec;
+  const { name, label, type = "text", value, optional, options, hint, preview, ...rest } = spec;
   const shared = {
     id, name, required: !optional, defaultValue: value ?? "", className: "control",
     "aria-describedby": hint ? `${id}-hint` : undefined,
   };
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-medium">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}{optional && <span className="font-normal text-muted"> (optional)</span>}
       </label>
       {type === "select" ? (
@@ -50,6 +55,8 @@ export function Field({ spec }: { spec: FieldSpec }) {
         </select>
       ) : type === "textarea" ? (
         <textarea {...shared} rows={3} maxLength={rest.maxLength} />
+      ) : preview ? (
+        <ImageUrlInput {...shared} {...rest} />
       ) : (
         <input {...shared} {...rest} type={type} />
       )}
@@ -83,10 +90,10 @@ export function Form({ fields, submit, onSubmit, success, onCancel, resetOnDone 
       }
     }}>
       {fields.map((spec) => <Field key={spec.name} spec={spec} />)}
-      {error && <p role="alert" className="text-sm font-medium text-danger">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-danger-tint px-3.5 py-2.5 text-sm font-medium text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
         {onCancel && <Button variant="secondary" onClick={onCancel}>Cancel</Button>}
-        <Button type="submit" disabled={busy} className={onCancel ? "" : "w-full"}>{busy ? "Working…" : submit}</Button>
+        <Button type="submit" disabled={busy} className={onCancel ? "" : "w-full"}>{busy ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Working…</> : submit}</Button>
       </div>
     </form>
   );
@@ -100,7 +107,7 @@ export function FormButton({ label, title, variant, onDone, onSubmit, ...form }:
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>{label}</Button>
+      <Button variant={variant} onClick={() => setOpen(true)}><ActionIcon label={label} />{label}</Button>
       {open && (
         <Dialog title={title} onClose={() => setOpen(false)}>
           <div className="whitespace-normal text-left">

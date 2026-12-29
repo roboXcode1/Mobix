@@ -1,18 +1,16 @@
-using Tier_X_App.DAL.Model;
+using Tier_X_App.BLL.DTOs;
 
 namespace Tier_X_App.BLL.Services
 {
     public interface IEmployeeService
     {
-        Task<IEnumerable<Employee>> GetEmployees();
-        Task<Employee?> GetEmployeeById(int id);
-        Task<Employee?> GetEmployeeByUserId(string userId);
-        Task<IEnumerable<Employee>> GetEmployeesByBranchId(int branchId);
-        Task<Employee> CreateEmployee(string name, string email, string password, string? phone, int branchId, string designation);
-        Task UpdateEmployeeDesignation(int employeeId, int managerBranchId, string newDesignation);
+        Task<EmployeeDto> GetEmployeeByUserId(string userId);
+        Task<EmployeeDto> GetEmployee(int id, int managerBranchId);
+        Task<List<EmployeeDto>> GetEmployeesByBranchId(int branchId);
+        // Creates the very first Branch Manager, only while no employee account exists
+        Task<EmployeeDto> BootstrapManager(BootstrapManagerDto dto);
+        Task<EmployeeDto> CreateEmployee(CreateEmployeeDto dto, int branchId);
+        Task UpdateDesignation(int employeeId, int managerBranchId, UpdateDesignationDto dto);
         Task DeleteEmployee(int employeeId, int managerBranchId);
-
-        // False as soon as any employee account has ever existed
-        Task<bool> CanBootstrap();
     }
 }

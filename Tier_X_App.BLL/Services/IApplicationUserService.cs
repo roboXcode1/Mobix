@@ -1,15 +1,13 @@
-using Tier_X_App.DAL.Model;
+using Tier_X_App.BLL.DTOs;
 
 namespace Tier_X_App.BLL.Services
 {
     public interface IApplicationUserService
     {
-        Task<IEnumerable<ApplicationUser>> GetUsers();
-        Task<ApplicationUser?> GetUserById(string id);
-        Task<ApplicationUser?> GetUserByEmail(string email);
-        Task UpdateProfile(string userId, string name, string? phone);
+        Task<UserDto> GetUserById(string id);
+        Task UpdateProfile(string userId, UpdateProfileDto dto);
 
         // The user as stored right now, or null if they no longer have access
-        Task<ApplicationUser?> GetActiveUser(string userId);
+        Task<UserDto?> GetActiveUser(string userId);
     }
 }

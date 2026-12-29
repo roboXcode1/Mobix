@@ -1,11 +1,12 @@
 import { branchRepository } from "@/data/repositories/organisationRepository";
 import { cartRepository, orderRepository } from "@/data/repositories/salesRepository";
 import { stockRepository } from "@/data/repositories/stockRepository";
-import type { Branch, Cart, LineItem, Product } from "../models";
+import type { Branch, Cart, LineItem, ProductVariant } from "../models";
+import { variantLabel } from "../format";
 import { requireQuantity, RuleError } from "../rules";
 
 export interface BranchOption { branch: Branch; missing: string[] }
-export interface CartView { cart: Cart; branches: BranchOption[]; maxByProduct: Record<number, number> }
+export interface CartView { cart: Cart; branches: BranchOption[]; maxByVariant: Record<number, number> }
 
 export const cartService = {
   count: async () => (await cartRepository.get()).items.reduce((sum, item) => sum + item.quantity, 0),
@@ -13,32 +14,34 @@ export const cartService = {
   /** The cart, plus which branches can supply everything in it. An order ships from one branch. */
   async view(): Promise<CartView> {
     const [cart, branches] = await Promise.all([cartRepository.get(), branchRepository.list()]);
-    const stocks = (await Promise.all(cart.items.map((item) => stockRepository.byProduct(item.productId)))).flat();
-    const inBranch = (branchId: number, productId: number) =>
-      stocks.find((s) => s.branchId === branchId && s.productId === productId)?.quantity ?? 0;
+    // Stock is listed per product and covers all its variants, so ask once for each product.
+    const productIds = [...new Set(cart.items.map((item) => item.productId))];
+    const stocks = (await Promise.all(productIds.map((id) => stockRepository.byProduct(id)))).flat();
+    const inBranch = (branchId: number, variantId: number) =>
+      stocks.find((s) => s.branchId === branchId && s.productVariantId === variantId)?.quantity ?? 0;
 
     return {
       cart,
       branches: branches
         .map((branch) => ({
           branch,
-          missing: cart.items.filter((i) => inBranch(branch.id, i.productId) < i.quantity).map((i) => i.productName ?? "Item"),
+          missing: cart.items.filter((i) => inBranch(branch.id, i.productVariantId) < i.quantity).map((i) => `${i.productName ?? "Item"} (${variantLabel(i)})`),
         }))
         .sort((a, b) => a.missing.length - b.missing.length),
-      maxByProduct: Object.fromEntries(
-        cart.items.map((i) => [i.productId, Math.max(0, ...branches.map((b) => inBranch(b.id, i.productId)))]),
+      maxByVariant: Object.fromEntries(
+        cart.items.map((i) => [i.productVariantId, Math.max(0, ...branches.map((b) => inBranch(b.id, i.productVariantId)))]),
       ),
     };
   },
 
-  async add(product: Product, quantity: number) {
-    const [cart, stocks] = await Promise.all([cartRepository.get(), stockRepository.byProduct(product.id)]);
-    const max = Math.max(0, ...stocks.map((s) => s.quantity));
-    const already = cart.items.find((i) => i.productId === product.id)?.quantity ?? 0;
+  async add(variant: ProductVariant, quantity: number) {
+    const [cart, stocks] = await Promise.all([cartRepository.get(), stockRepository.byProduct(variant.productId)]);
+    const max = Math.max(0, ...stocks.filter((s) => s.productVariantId === variant.id).map((s) => s.quantity));
+    const already = cart.items.find((i) => i.productVariantId === variant.id)?.quantity ?? 0;
     requireQuantity(quantity, max);
     if (already + quantity > max)
       throw new RuleError(`You already have ${already} in your cart, and one branch can supply at most ${max}.`);
-    await cartRepository.addItem(product.id, quantity);
+    await cartRepository.addItem(variant.id, quantity);
   },
 
   async setQuantity(item: LineItem, quantity: number, max: number) {

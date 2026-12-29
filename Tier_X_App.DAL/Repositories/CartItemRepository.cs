@@ -17,23 +17,20 @@ namespace Tier_X_App.DAL.Repositories
         {
             return await _context.CartItems
                 .Include(ci => ci.Cart)
-                .Include(ci => ci.Product)
                 .FirstOrDefaultAsync(ci => ci.Id == id);
         }
 
-        public async Task<IEnumerable<CartItem>> GetCartItemsByCartId(int cartId)
+        public async Task<CartItem?> GetCartItemByCartAndVariant(int cartId, int variantId)
         {
             return await _context.CartItems
-                .Include(ci => ci.Product)
-                .Where(ci => ci.CartId == cartId)
-                .ToListAsync();
+                .FirstOrDefaultAsync(ci => ci.CartId == cartId && ci.ProductVariantId == variantId);
         }
 
-        public async Task<CartItem?> GetCartItemByCartAndProduct(int cartId, int productId)
+        public async Task<List<CartItem>> GetCartItemsByCartId(int cartId)
         {
-            return await _context.CartItems
-                .Include(ci => ci.Product)
-                .FirstOrDefaultAsync(ci => ci.CartId == cartId && ci.ProductId == productId);
+            return await _context.CartItems.AsNoTracking()
+                .Where(ci => ci.CartId == cartId)
+                .ToListAsync();
         }
 
         public async Task CreateCartItem(CartItem cartItem)
@@ -54,9 +51,9 @@ namespace Tier_X_App.DAL.Repositories
             await _context.SaveChangesAsync();
         }
 
-        public async Task<int> ClearCartItems(int cartId)
+        public async Task ClearCartItems(int cartId)
         {
-            return await _context.CartItems.Where(ci => ci.CartId == cartId).ExecuteDeleteAsync();
+            await _context.CartItems.Where(ci => ci.CartId == cartId).ExecuteDeleteAsync();
         }
     }
 }

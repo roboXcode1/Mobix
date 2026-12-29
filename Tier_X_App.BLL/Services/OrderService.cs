@@ -1,3 +1,6 @@
+using AutoMapper;
+using Tier_X_App.BLL.DTOs;
+using Tier_X_App.BLL.Exceptions;
 using Tier_X_App.DAL.Model;
 using Tier_X_App.DAL.Repositories;
 
@@ -6,198 +9,253 @@ namespace Tier_X_App.BLL.Services
     public class OrderService : IOrderService
     {
         private readonly IOrderRepository _orderRepo;
-        private readonly IOrderItemRepository _orderItemRepo;
         private readonly ICartRepository _cartRepo;
         private readonly ICartItemRepository _cartItemRepo;
+        private readonly IProductVariantRepository _variantRepo;
         private readonly IStockRepository _stockRepo;
         private readonly IBranchRepository _branchRepo;
+        private readonly IEmployeeRepository _employeeRepo;
+        private readonly IApplicationUserRepository _userRepo;
         private readonly IPaymentRepository _paymentRepo;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly IMapper _mapper;
 
-        private static readonly Dictionary<string, HashSet<string>> AllowedTransitions = new()
+        private static readonly Dictionary<OrderStatus, OrderStatus[]> AllowedTransitions = new()
         {
-            ["Pending"] = new HashSet<string> { "Confirmed", "Rejected", "Cancelled" },
-            ["Confirmed"] = new HashSet<string> { "Processing", "Cancelled" },
-            ["Processing"] = new HashSet<string> { "Shipped" },
-            ["Shipped"] = new HashSet<string> { "Delivered" }
+            [OrderStatus.Pending] = [OrderStatus.Confirmed, OrderStatus.Rejected, OrderStatus.Cancelled],
+            [OrderStatus.Confirmed] = [OrderStatus.Processing, OrderStatus.Cancelled],
+            [OrderStatus.Processing] = [OrderStatus.Shipped],
+            [OrderStatus.Shipped] = [OrderStatus.Delivered]
         };
 
         public OrderService(
             IOrderRepository orderRepo,
-            IOrderItemRepository orderItemRepo,
             ICartRepository cartRepo,
             ICartItemRepository cartItemRepo,
+            IProductVariantRepository variantRepo,
             IStockRepository stockRepo,
             IBranchRepository branchRepo,
+            IEmployeeRepository employeeRepo,
+            IApplicationUserRepository userRepo,
             IPaymentRepository paymentRepo,
-            IUnitOfWork unitOfWork)
+            IUnitOfWork unitOfWork,
+            IMapper mapper)
         {
             _orderRepo = orderRepo;
-            _orderItemRepo = orderItemRepo;
             _cartRepo = cartRepo;
             _cartItemRepo = cartItemRepo;
+            _variantRepo = variantRepo;
             _stockRepo = stockRepo;
             _branchRepo = branchRepo;
+            _employeeRepo = employeeRepo;
+            _userRepo = userRepo;
             _paymentRepo = paymentRepo;
             _unitOfWork = unitOfWork;
+            _mapper = mapper;
         }
 
-        public async Task<IEnumerable<Order>> GetOrders()
+        public async Task<OrderDto> GetOrder(int id, UserDto actor)
         {
-            return await _orderRepo.GetOrders();
+            var order = await Find(id);
+            if (!Access.CanSee(actor, order))
+                throw new ForbiddenException("Forbidden: you cannot view this order");
+
+            return _mapper.Map<OrderDto>(order);
         }
 
-        public async Task<Order?> GetOrderById(int id)
+        public async Task<List<OrderDto>> GetOrdersByCustomerId(string customerId)
         {
-            return await _orderRepo.GetOrderById(id);
+            return _mapper.Map<List<OrderDto>>(await _orderRepo.GetOrdersByCustomerId(customerId));
         }
 
-        public async Task<IEnumerable<Order>> GetOrdersByCustomerId(string customerId)
+        public async Task<List<OrderDto>> GetOrdersByBranchId(int branchId)
         {
-            return await _orderRepo.GetOrdersByCustomerId(customerId);
+            return _mapper.Map<List<OrderDto>>(await _orderRepo.GetOrdersByBranchId(branchId));
         }
 
-        public async Task<IEnumerable<Order>> GetOrdersByBranchId(int branchId)
+        public async Task<OrderDto> Checkout(string customerId, CheckoutDto dto)
         {
-            return await _orderRepo.GetOrdersByBranchId(branchId);
-        }
+            if (string.IsNullOrWhiteSpace(customerId))
+                throw new BadRequestException("Customer is required for an online order");
+            if (string.IsNullOrWhiteSpace(dto.ShippingAddress))
+                throw new BadRequestException("Shipping address is required");
 
-        public async Task<Order> CheckoutFromCart(string customerId, int branchId, string shippingAddress)
-        {
-            if (string.IsNullOrWhiteSpace(shippingAddress))
-                throw new ArgumentException("Shipping address is required");
-
-            var branch = await _branchRepo.GetBranchById(branchId);
-            if (branch == null)
-                throw new KeyNotFoundException("Branch not found");
+            await EnsureBranch(dto.BranchId);
 
             var cart = await _cartRepo.GetActiveCartByCustomerId(customerId);
             if (cart == null || cart.CartItems.Count == 0)
-                throw new InvalidOperationException("Cart is empty");
+                throw new BadRequestException("Cart is empty");
 
-            decimal totalAmount = 0m;
-            var orderItems = new List<OrderItem>();
-
-            foreach (var item in cart.CartItems)
+            var order = new Order
             {
-                if (item.Product == null)
-                    throw new KeyNotFoundException($"Product {item.ProductId} not found");
+                CustomerId = customerId,
+                BranchId = dto.BranchId,
+                ShippingAddress = dto.ShippingAddress.Trim(),
+                Status = OrderStatus.Pending
+            };
 
-                if (item.Quantity <= 0 || item.Quantity > BusinessLimits.MaxCartQuantity)
-                    throw new InvalidOperationException($"Invalid quantity for product '{item.Product.Name}' in the cart");
+            await _unitOfWork.InTransaction(async () =>
+            {
+                // Completing first means a second checkout of the same cart cannot get through
+                if (!await _cartRepo.TryCompleteCart(cart.Id))
+                    throw new ConflictException("This cart has already been checked out");
 
-                var stock = await _stockRepo.GetStockByProductAndBranch(item.ProductId, branchId);
-                if (stock == null || stock.Quantity < item.Quantity)
-                    throw new InvalidOperationException($"Insufficient stock for product '{item.Product.Name}' in the selected branch");
+                var items = await _cartItemRepo.GetCartItemsByCartId(cart.Id);
+                await Place(order, items.Select(i => (i.ProductVariantId, i.Quantity)).ToList());
+            });
 
-                totalAmount += item.Product.Price * item.Quantity;
+            return _mapper.Map<OrderDto>(await Find(order.Id));
+        }
 
-                orderItems.Add(new OrderItem
-                {
-                    ProductId = item.ProductId,
-                    Quantity = item.Quantity,
-                    UnitPrice = item.Product.Price
-                });
+        public async Task<OrderDto> CreateInStoreSale(UserDto actor, CreateInStoreSaleDto dto)
+        {
+            if (actor.EmployeeId == null)
+                throw new ForbiddenException("Only employees can record an in-store sale");
+
+            var employee = await _employeeRepo.GetEmployeeById(actor.EmployeeId.Value)
+                ?? throw new ForbiddenException("Employee record not found");
+
+            var branchId = dto.BranchId ?? employee.BranchId;
+            await EnsureBranch(branchId);
+            if (employee.BranchId != branchId)
+                throw new ForbiddenException("You can only sell from your assigned branch");
+
+            var customerId = string.IsNullOrWhiteSpace(dto.CustomerId) ? null : dto.CustomerId.Trim();
+            if (customerId != null)
+            {
+                var customer = await _userRepo.GetUserForAccess(customerId);
+                if (customer == null || customer.Role != UserRole.Customer)
+                    throw new NotFoundException("Customer not found");
             }
 
             var order = new Order
             {
                 CustomerId = customerId,
                 BranchId = branchId,
-                OrderDate = DateTime.UtcNow,
-                TotalAmount = totalAmount,
-                Status = "Pending",
-                ShippingAddress = shippingAddress.Trim()
+                EmployeeId = employee.Id,
+                ShippingAddress = string.IsNullOrWhiteSpace(dto.ShippingAddress) ? null : dto.ShippingAddress.Trim(),
+                // The customer takes the goods with them
+                Status = OrderStatus.Delivered
             };
 
-            await _unitOfWork.InTransaction(async () =>
-            {
-                // Clearing first means a second checkout of the same cart finds nothing left to order
-                if (await _cartItemRepo.ClearCartItems(cart.Id) != orderItems.Count)
-                    throw new InvalidOperationException("Your cart has changed. Please review it and try again");
+            var lines = (dto.Items ?? []).Select(i => (i.ProductVariantId, i.Quantity)).ToList();
+            await _unitOfWork.InTransaction(() => Place(order, lines));
 
-                await _orderRepo.CreateOrder(order);
-
-                foreach (var orderItem in orderItems)
-                {
-                    orderItem.OrderId = order.Id;
-                }
-
-                await _orderItemRepo.CreateOrderItems(orderItems);
-            });
-
-            return (await _orderRepo.GetOrderById(order.Id))!;
+            return _mapper.Map<OrderDto>(await Find(order.Id));
         }
 
-        public async Task UpdateOrderStatus(int orderId, string newStatus, int employeeBranchId)
+        public async Task UpdateOrderStatus(int orderId, UpdateOrderStatusDto dto, int employeeBranchId)
         {
-            var order = await _orderRepo.GetOrderById(orderId);
-            if (order == null)
-                throw new KeyNotFoundException("Order not found");
+            var newStatus = EnumText.Parse<OrderStatus>(dto.Status, "order status");
+            var order = await Find(orderId);
 
             if (order.BranchId != employeeBranchId)
-                throw new UnauthorizedAccessException("You can only process orders for your assigned branch");
+                throw new ForbiddenException("You can only process orders for your assigned branch");
 
-            if (!AllowedTransitions.TryGetValue(order.Status, out var validNextStatuses) || !validNextStatuses.Contains(newStatus))
-                throw new InvalidOperationException($"Cannot change order status from '{order.Status}' to '{newStatus}'");
+            if (!AllowedTransitions.TryGetValue(order.Status, out var validNext) || !validNext.Contains(newStatus))
+                throw new ConflictException($"Cannot change order status from '{order.Status}' to '{newStatus}'");
 
             await _unitOfWork.InTransaction(async () =>
             {
                 await ChangeStatus(order, newStatus);
 
-                // Deduct stock on confirmation. Fixed product order avoids deadlocks between orders.
-                if (order.Status == "Pending" && newStatus == "Confirmed")
+                if (newStatus is OrderStatus.Cancelled or OrderStatus.Rejected)
                 {
-                    foreach (var item in order.OrderItems.OrderBy(i => i.ProductId))
-                    {
-                        if (!await _stockRepo.TryDeductStock(item.ProductId, order.BranchId, item.Quantity))
-                            throw new InvalidOperationException($"Insufficient stock for product '{item.Product?.Name}' to confirm order");
-                    }
-                }
-
-                // Restore stock if a confirmed order is cancelled
-                if (order.Status == "Confirmed" && newStatus == "Cancelled")
-                {
-                    foreach (var item in order.OrderItems.OrderBy(i => i.ProductId))
-                    {
-                        if (!await _stockRepo.TryAddStock(item.ProductId, order.BranchId, item.Quantity, int.MaxValue))
-                            throw new InvalidOperationException($"Could not return product '{item.Product?.Name}' to stock");
-                    }
-                }
-
-                if (newStatus == "Cancelled" || newStatus == "Rejected")
+                    await RestoreStock(order);
                     await _paymentRepo.CancelPendingPayments(order.Id);
+                }
             });
-        }
-
-        // Fails if someone else changed the order after it was read
-        private async Task ChangeStatus(Order order, string newStatus)
-        {
-            if (!await _orderRepo.TryChangeStatus(order.Id, order.Status, newStatus))
-                throw new InvalidOperationException("This order was just changed by someone else. Refresh and try again");
         }
 
         public async Task CancelCustomerOrder(int orderId, string customerId)
         {
-            var order = await _orderRepo.GetOrderById(orderId);
-            if (order == null)
-                throw new KeyNotFoundException("Order not found");
+            var order = await Find(orderId);
 
             if (order.CustomerId != customerId)
-                throw new UnauthorizedAccessException("You can only cancel your own orders");
+                throw new ForbiddenException("You can only cancel your own orders");
 
-            if (order.Status != "Pending")
-                throw new InvalidOperationException("Only pending orders can be cancelled by the customer");
+            if (order.Status != OrderStatus.Pending)
+                throw new ConflictException("Only pending orders can be cancelled by the customer");
 
             await _unitOfWork.InTransaction(async () =>
             {
-                await ChangeStatus(order, "Cancelled");
+                await ChangeStatus(order, OrderStatus.Cancelled);
 
-                if (await _paymentRepo.HasPaymentWithStatus(order.Id, "Paid"))
-                    throw new InvalidOperationException("This order is already paid. Ask the branch to cancel and refund it");
+                if (await _paymentRepo.HasPaymentWithStatus(order.Id, PaymentStatus.Paid))
+                    throw new ConflictException("This order is already paid. Ask the branch to cancel and refund it");
 
+                await RestoreStock(order);
                 await _paymentRepo.CancelPendingPayments(order.Id);
             });
+        }
+
+        // Takes the stock, prices the lines from the database and saves. Must run inside a transaction.
+        private async Task Place(Order order, List<(int VariantId, int Quantity)> lines)
+        {
+            if (lines.Count == 0)
+                throw new BadRequestException("An order needs at least one item");
+            if (lines.Any(l => l.Quantity <= 0))
+                throw new BadRequestException("Quantity must be greater than zero");
+
+            // One line per variant, in a fixed order so that two orders cannot deadlock each other
+            var wanted = lines
+                .GroupBy(l => l.VariantId)
+                .Select(g => (VariantId: g.Key, Quantity: g.Sum(l => (long)l.Quantity)))
+                .OrderBy(l => l.VariantId)
+                .ToList();
+
+            if (wanted.Any(l => l.Quantity > BusinessLimits.MaxCartQuantity))
+                throw new BadRequestException($"Quantity cannot be more than {BusinessLimits.MaxCartQuantity} per product");
+
+            var variants = (await _variantRepo.GetVariantsByIds(wanted.Select(l => l.VariantId).ToList()))
+                .ToDictionary(v => v.Id);
+
+            foreach (var (variantId, total) in wanted)
+            {
+                if (!variants.TryGetValue(variantId, out var variant))
+                    throw new NotFoundException($"Product variant {variantId} not found");
+
+                var quantity = (int)total;
+                if (!await _stockRepo.TryDeductStock(variantId, order.BranchId, quantity))
+                    throw new ConflictException($"Insufficient stock for '{variant.Product?.Name} ({variant.Color})' in the selected branch");
+
+                order.OrderItems.Add(new OrderItem
+                {
+                    ProductVariantId = variantId,
+                    Quantity = quantity,
+                    UnitPrice = variant.Price
+                });
+            }
+
+            order.OrderDate = DateTime.UtcNow;
+            order.TotalAmount = order.OrderItems.Sum(i => i.UnitPrice * i.Quantity);
+            await _orderRepo.CreateOrder(order);
+        }
+
+        // Called only after winning the status change, so stock comes back exactly once
+        private async Task RestoreStock(Order order)
+        {
+            foreach (var item in order.OrderItems.OrderBy(i => i.ProductVariantId))
+            {
+                if (!await _stockRepo.TryAddStock(item.ProductVariantId, order.BranchId, item.Quantity, int.MaxValue))
+                    throw new ConflictException($"Could not return '{item.ProductVariant?.Product?.Name}' to stock");
+            }
+        }
+
+        // Fails if someone else changed the order after it was read
+        private async Task ChangeStatus(Order order, OrderStatus newStatus)
+        {
+            if (!await _orderRepo.TryChangeStatus(order.Id, order.Status, newStatus))
+                throw new ConflictException("This order was just changed by someone else. Refresh and try again");
+        }
+
+        private async Task<Order> Find(int id) =>
+            await _orderRepo.GetOrderById(id) ?? throw new NotFoundException("Order not found");
+
+        private async Task EnsureBranch(int branchId)
+        {
+            if (await _branchRepo.GetBranchById(branchId) == null)
+                throw new NotFoundException("Branch not found");
         }
     }
 }

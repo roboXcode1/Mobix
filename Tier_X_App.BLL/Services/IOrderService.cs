@@ -1,15 +1,17 @@
-using Tier_X_App.DAL.Model;
+using Tier_X_App.BLL.DTOs;
 
 namespace Tier_X_App.BLL.Services
 {
     public interface IOrderService
     {
-        Task<IEnumerable<Order>> GetOrders();
-        Task<Order?> GetOrderById(int id);
-        Task<IEnumerable<Order>> GetOrdersByCustomerId(string customerId);
-        Task<IEnumerable<Order>> GetOrdersByBranchId(int branchId);
-        Task<Order> CheckoutFromCart(string customerId, int branchId, string shippingAddress);
-        Task UpdateOrderStatus(int orderId, string newStatus, int employeeBranchId);
+        Task<OrderDto> GetOrder(int id, UserDto actor);
+        Task<List<OrderDto>> GetOrdersByCustomerId(string customerId);
+        Task<List<OrderDto>> GetOrdersByBranchId(int branchId);
+        // Online order from the customer's active cart
+        Task<OrderDto> Checkout(string customerId, CheckoutDto dto);
+        // Sale made at the counter by an employee
+        Task<OrderDto> CreateInStoreSale(UserDto employee, CreateInStoreSaleDto dto);
+        Task UpdateOrderStatus(int orderId, UpdateOrderStatusDto dto, int employeeBranchId);
         Task CancelCustomerOrder(int orderId, string customerId);
     }
 }

@@ -1,3 +1,6 @@
+using AutoMapper;
+using Tier_X_App.BLL.DTOs;
+using Tier_X_App.BLL.Exceptions;
 using Tier_X_App.DAL.Model;
 using Tier_X_App.DAL.Repositories;
 
@@ -6,50 +9,39 @@ namespace Tier_X_App.BLL.Services
     public class ApplicationUserService : IApplicationUserService
     {
         private readonly IApplicationUserRepository _repo;
+        private readonly IMapper _mapper;
 
-        public ApplicationUserService(IApplicationUserRepository repo)
+        public ApplicationUserService(IApplicationUserRepository repo, IMapper mapper)
         {
             _repo = repo;
+            _mapper = mapper;
         }
 
-        public async Task<IEnumerable<ApplicationUser>> GetUsers()
+        public async Task<UserDto> GetUserById(string id)
         {
-            return await _repo.GetUsers();
+            var user = await _repo.GetUserById(id) ?? throw new NotFoundException("User not found");
+            return _mapper.Map<UserDto>(user);
         }
 
-        public async Task<ApplicationUser?> GetUserById(string id)
+        public async Task UpdateProfile(string userId, UpdateProfileDto dto)
         {
-            return await _repo.GetUserById(id);
-        }
+            var existing = await _repo.GetUserById(userId) ?? throw new NotFoundException("User not found");
 
-        public async Task<ApplicationUser?> GetUserByEmail(string email)
-        {
-            return await _repo.GetUserByEmail(email);
-        }
+            if (string.IsNullOrWhiteSpace(dto.Name))
+                throw new BadRequestException("Name is required");
 
-        public async Task UpdateProfile(string userId, string name, string? phone)
-        {
-            var existing = await _repo.GetUserById(userId);
-            if (existing == null)
-            {
-                throw new KeyNotFoundException("User not found");
-            }
-
-            if (string.IsNullOrWhiteSpace(name))
-            {
-                throw new ArgumentException("Name is required");
-            }
-
-            existing.Name = name.Trim();
-            existing.Phone = phone?.Trim();
+            existing.Name = dto.Name.Trim();
+            existing.Phone = dto.Phone?.Trim();
 
             await _repo.UpdateUser(existing);
         }
 
-        public async Task<ApplicationUser?> GetActiveUser(string userId)
+        public async Task<UserDto?> GetActiveUser(string userId)
         {
             var user = await _repo.GetUserForAccess(userId);
-            return user == null || (user.Role == "Employee" && user.Employee == null) ? null : user;
+            return user == null || (user.Role == UserRole.Employee && user.Employee == null)
+                ? null
+                : _mapper.Map<UserDto>(user);
         }
     }
 }

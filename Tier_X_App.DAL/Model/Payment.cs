@@ -9,26 +9,19 @@ namespace Tier_X_App.DAL.Model
         [Key]
         public int Id { get; set; }
 
-        [Required]
         public int OrderId { get; set; }
 
-        [ForeignKey("OrderId")]
         public Order? Order { get; set; }
 
-        [Required]
-        [Range(0.01, double.MaxValue, ErrorMessage = "Amount must be greater than zero")]
-        [Column(TypeName = "decimal(18,2)")]
         public decimal Amount { get; set; }
 
-        [Required(ErrorMessage = "Payment method is required")]
-        [MaxLength(50)]
-        public string PaymentMethod { get; set; } = string.Empty;
+        public PaymentMethod PaymentMethod { get; set; }
 
         [MaxLength(100)]
         public string? TransactionId { get; set; }
 
-        [Required]
-        [MaxLength(30)]
-        public string Status { get; set; } = "Pending";
+        public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
+
+        public DateTime? PaidAt { get; set; }
     }
 }

@@ -13,32 +13,30 @@ namespace Tier_X_App.DAL.Repositories
             _context = context;
         }
 
+        private IQueryable<Product> WithDetails()
+        {
+            return _context.Products
+                .Include(p => p.Brand)
+                .Include(p => p.Category)
+                .Include(p => p.Variants)
+                .ThenInclude(v => v.Stocks)
+                .ThenInclude(s => s.Branch)
+                .AsSplitQuery();
+        }
+
         public async Task<IEnumerable<Product>> GetProducts()
         {
-            return await _context.Products
-                .Include(p => p.PhoneBrand)
-                .Include(p => p.Category)
-                .Include(p => p.Stocks)
-                .ToListAsync();
+            return await WithDetails().OrderBy(p => p.Id).ToListAsync();
         }
 
         public async Task<Product?> GetProductById(int id)
         {
-            return await _context.Products
-                .Include(p => p.PhoneBrand)
-                .Include(p => p.Category)
-                .Include(p => p.Stocks)
-                .ThenInclude(s => s.Branch)
-                .FirstOrDefaultAsync(p => p.Id == id);
+            return await WithDetails().FirstOrDefaultAsync(p => p.Id == id);
         }
 
         public async Task<IEnumerable<Product>> SearchProducts(string? keyword, int? brandId, int? categoryId)
         {
-            var query = _context.Products
-                .Include(p => p.PhoneBrand)
-                .Include(p => p.Category)
-                .Include(p => p.Stocks)
-                .AsQueryable();
+            var query = WithDetails();
 
             if (!string.IsNullOrWhiteSpace(keyword))
             {
@@ -48,7 +46,7 @@ namespace Tier_X_App.DAL.Repositories
 
             if (brandId.HasValue)
             {
-                query = query.Where(p => p.PhoneBrandId == brandId.Value);
+                query = query.Where(p => p.BrandId == brandId.Value);
             }
 
             if (categoryId.HasValue)
@@ -56,12 +54,12 @@ namespace Tier_X_App.DAL.Repositories
                 query = query.Where(p => p.CategoryId == categoryId.Value);
             }
 
-            return await query.ToListAsync();
+            return await query.OrderBy(p => p.Id).ToListAsync();
         }
 
-        public async Task<bool> HasOrderItems(int productId)
+        public async Task<int> CountProducts()
         {
-            return await _context.OrderItems.AnyAsync(oi => oi.ProductId == productId);
+            return await _context.Products.CountAsync();
         }
 
         public async Task CreateProduct(Product product)
@@ -82,14 +80,19 @@ namespace Tier_X_App.DAL.Repositories
             await _context.SaveChangesAsync();
         }
 
+        public async Task<bool> HasOrderItems(int productId)
+        {
+            return await _context.OrderItems.AnyAsync(oi => oi.ProductVariant!.ProductId == productId);
+        }
+
         public async Task<bool> HasStocks(int productId)
         {
-            return await _context.Stocks.AnyAsync(s => s.ProductId == productId);
+            return await _context.Stocks.AnyAsync(s => s.ProductVariant!.ProductId == productId);
         }
 
         public async Task<bool> HasCartItems(int productId)
         {
-            return await _context.CartItems.AnyAsync(ci => ci.ProductId == productId);
+            return await _context.CartItems.AnyAsync(ci => ci.ProductVariant!.ProductId == productId);
         }
     }
 }

@@ -1,18 +1,23 @@
 "use client";
+import { motion } from "framer-motion";
+import {
+  Boxes, ChevronRight, CircleAlert, Clock, Inbox, LoaderCircle, PackageCheck, Pencil, Plus, ShoppingBag, ShoppingCart,
+  Trash2, TriangleAlert, Users, Wallet, type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import type { Loaded } from "./hooks";
 import { useAction } from "./hooks";
 
 const VARIANTS = {
-  primary: "bg-brand text-white hover:bg-brand-dark",
-  secondary: "border border-line bg-surface text-ink hover:border-brand",
+  primary: "bg-brand text-white shadow-sm shadow-brand/30 hover:bg-brand-dark",
+  secondary: "border border-line bg-surface text-ink hover:border-brand hover:text-brand",
   danger: "bg-danger text-white hover:brightness-90",
   quiet: "text-brand underline-offset-4 hover:underline",
 };
 type Variant = keyof typeof VARIANTS;
 const buttonClass = (variant: Variant, extra = "") =>
-  `inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${extra}`;
+  `inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${VARIANTS[variant]} ${extra}`;
 
 export function Button({ variant = "primary", className, ...props }: React.ComponentProps<"button"> & { variant?: Variant }) {
   return <button type="button" {...props} className={buttonClass(variant, className)} />;
@@ -21,30 +26,64 @@ export function LinkButton({ variant = "primary", className, ...props }: React.C
   return <Link {...props} className={buttonClass(variant, className as string)} />;
 }
 
+/** The icon that goes with an action button, judged by its wording. */
+export function ActionIcon({ label }: { label: string }) {
+  const Icon = /^add/i.test(label) ? Plus : /^(edit|rename|change)/i.test(label) ? Pencil : /^(delete|remove|empty)/i.test(label) ? Trash2 : null;
+  return Icon ? <Icon className="size-4" aria-hidden="true" /> : null;
+}
+
 export function PageHeader({ title, note, children }: { title: string; note?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
-        {note && <p className="mt-1 text-muted">{note}</p>}
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="text-2xl font-bold tracking-tight break-words text-navy sm:text-3xl">{title}</h1>
+        {note && <p className="mt-1.5 text-sm text-muted sm:text-base">{note}</p>}
       </div>
       {children}
     </div>
   );
 }
 
-export function Card({ className = "", ...props }: React.ComponentProps<"section">) {
-  return <section {...props} className={`rounded-lg border border-line bg-surface p-5 ${className}`} />;
-}
-export function TableCard({ children }: { children: React.ReactNode }) {
-  return <div className="relative overflow-x-auto rounded-lg border border-line bg-surface"><table className="table">{children}</table></div>;
+export function Breadcrumbs({ href, parent, current }: { href: string; parent: string; current: string }) {
+  return (
+    <nav aria-label="Breadcrumb" className="mb-5 flex items-center gap-1.5 text-sm">
+      <Link href={href} className="font-medium text-brand hover:underline">{parent}</Link>
+      <ChevronRight className="size-4 text-muted" aria-hidden="true" />
+      <span aria-current="page" className="truncate text-muted">{current}</span>
+    </nav>
+  );
 }
 
-export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+export function Card({ className = "", ...props }: React.ComponentProps<"section">) {
+  return <section {...props} className={`rounded-2xl border border-line bg-surface p-5 shadow-card sm:p-6 ${className}`} />;
+}
+export function CardTitle({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-line px-6 py-12 text-center">
-      <p className="font-medium">{title}</p>
+    <h2 className="mb-4 flex items-center gap-2.5 font-semibold text-navy">
+      <span className="flex size-9 items-center justify-center rounded-xl bg-tint text-brand"><Icon className="size-[1.1rem]" aria-hidden="true" /></span>
+      {children}
+    </h2>
+  );
+}
+export function TableCard({ children }: { children: React.ReactNode }) {
+  return <div className="relative overflow-x-auto rounded-2xl border border-line bg-surface shadow-card"><table className="table">{children}</table></div>;
+}
+
+export function Empty({ title, icon: Icon = Inbox, children }: { title: string; icon?: LucideIcon; children?: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-line bg-surface px-6 py-14 text-center">
+      <span className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-tint text-brand"><Icon className="size-7" strokeWidth={1.6} aria-hidden="true" /></span>
+      <p className="font-semibold text-navy">{title}</p>
       {children && <div className="mt-2 text-sm text-muted">{children}</div>}
+    </div>
+  );
+}
+
+export function Loading() {
+  return (
+    <div role="status" className="flex flex-col items-center gap-3 py-16 text-muted">
+      <LoaderCircle className="size-8 animate-spin text-brand" aria-hidden="true" />
+      <span className="text-sm">Loading…</span>
     </div>
   );
 }
@@ -54,37 +93,50 @@ export function Load<T>({ from, children }: { from: Loaded<T>; children: (data: 
   if (from.data !== undefined) return <>{children(from.data)}</>;
   if (from.error)
     return (
-      <div role="alert" className="rounded-lg border border-danger/40 bg-surface p-5">
-        <p>{from.error}</p>
-        <Button variant="secondary" className="mt-3" onClick={from.reload}>Try again</Button>
+      <div role="alert" className="flex flex-wrap items-center gap-4 rounded-2xl border border-danger/25 bg-danger-tint p-5">
+        <CircleAlert className="size-6 shrink-0 text-danger" aria-hidden="true" />
+        <p className="min-w-48 flex-1">{from.error}</p>
+        <Button variant="secondary" onClick={from.reload}>Try again</Button>
       </div>
     );
-  return <p role="status" className="py-12 text-center text-muted">Loading…</p>;
+  return <Loading />;
 }
 
+const BLUE = "bg-tint text-brand-dark";
+const GREEN = "bg-success-tint text-success";
+const RED = "bg-danger-tint text-danger";
 const TONES: Record<string, string> = {
-  Pending: "bg-[#fdf0d2] text-[#6b4a00]",
-  Confirmed: "bg-[#dfe9f8] text-[#1c4377]", Processing: "bg-[#dfe9f8] text-[#1c4377]", Shipped: "bg-[#dfe9f8] text-[#1c4377]",
-  Delivered: "bg-tint text-brand-dark", Paid: "bg-tint text-brand-dark",
-  Rejected: "bg-[#f9e1de] text-[#85231c]", Failed: "bg-[#f9e1de] text-[#85231c]",
+  Pending: "bg-warning-tint text-warning", "Part paid": "bg-warning-tint text-warning",
+  Confirmed: BLUE, Processing: BLUE, Shipped: BLUE,
+  Delivered: GREEN, Paid: GREEN,
+  Rejected: RED, Failed: RED,
 };
 export function Status({ value }: { value: string }) {
-  return <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${TONES[value] ?? "bg-line text-ink"}`}>{value}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[value] ?? "bg-line text-ink"}`}>
+      <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />{value}
+    </span>
+  );
 }
+
+const statIcon = (label: string): LucideIcon =>
+  /employee/i.test(label) ? Users : /low/i.test(label) ? TriangleAlert : /pending/i.test(label) ? Clock :
+  /sales/i.test(label) ? Wallet : /delivered/i.test(label) ? PackageCheck : /cart/i.test(label) ? ShoppingCart :
+  /order/i.test(label) ? ShoppingBag : Boxes;
 
 export function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="bg-surface p-4">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
-    </div>
+    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }} className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5">
+      <dt className="flex items-start justify-between gap-2 text-sm text-muted">{label}<span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-tint text-brand">{createElement(statIcon(label), { className: "size-[1.1rem]", "aria-hidden": true })}</span></dt>
+      <dd className="mt-2 text-2xl font-bold break-words text-navy tabular-nums">{value}</dd>
+    </motion.div>
   );
 }
 export function Stats({ children }: { children: React.ReactNode }) {
-  return <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-4">{children}</dl>;
+  return <dl className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{children}</dl>;
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -92,11 +144,12 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     return () => dialog?.close();
   }, []);
   return (
-    <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-lg bg-surface p-6 text-ink backdrop:bg-ink/50">
-      <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+    <motion.dialog ref={ref} aria-label={title} onCancel={(e: React.SyntheticEvent) => { e.preventDefault(); onClose(); }}
+      initial={{ opacity: 0, scale: 0.96, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: 0.2 }}
+      className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] ${wide ? "max-w-2xl" : "max-w-lg"} overflow-y-auto rounded-2xl bg-surface p-6 text-ink shadow-lift backdrop:bg-navy/60 backdrop:backdrop-blur-sm`}>
+      <h2 className="mb-4 text-lg font-bold text-navy">{title}</h2>
       {children}
-    </dialog>
+    </motion.dialog>
   );
 }
 
@@ -109,7 +162,7 @@ export function ConfirmButton({ label, title, message, confirm, variant = "secon
   const { busy, run } = useAction();
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>{label}</Button>
+      <Button variant={variant} onClick={() => setOpen(true)}><ActionIcon label={label} />{label}</Button>
       {open && (
         <Dialog title={title} onClose={() => setOpen(false)}>
           <div className="whitespace-normal text-left text-sm text-muted">{message}</div>

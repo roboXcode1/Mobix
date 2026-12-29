@@ -1,6 +1,6 @@
 import { orderRepository, paymentRepository } from "@/data/repositories/salesRepository";
-import type { Order, OrderStatus, Payment, PaymentStatus } from "../models";
-import { canCancel, canPay, nextOrderStatuses, nextPaymentStatuses, requireId, RuleError } from "../rules";
+import type { Order, OrderStatus, Payment, PaymentStatus, SaleItemInput } from "../models";
+import { canCancel, canPay, nextOrderStatuses, nextPaymentStatuses, requireId, requireTransactionId, RuleError } from "../rules";
 
 export const orderService = {
   mine: () => orderRepository.mine(),
@@ -8,6 +8,12 @@ export const orderService = {
   async get(id: number) {
     requireId(id, "Order");
     return orderRepository.get(id);
+  },
+
+  /** A walk-in sale from the employee's own branch. The API prices it and takes the stock. */
+  async sellInStore(items: SaleItemInput[]) {
+    if (!items.length) throw new RuleError("Add at least one item to the sale.");
+    return orderRepository.inStore(items);
   },
 
   async cancel(order: Order) {
@@ -25,10 +31,18 @@ export const paymentService = {
   mine: () => paymentRepository.mine(),
   forBranch: async () => (await paymentRepository.forBranch()).sort((a, b) => b.id - a.id),
 
-  /** Re-reads the order first: the API itself would accept a second payment. */
+  /** Pays whatever is still unpaid; the API works out the amount. */
   async pay(orderId: number, paymentMethod: string, transactionId: string | null) {
-    if (!canPay(await orderRepository.get(orderId))) throw new RuleError("This order already has a payment, or is closed.");
+    requireTransactionId(paymentMethod, transactionId);
+    if (!canPay(await orderRepository.get(orderId))) throw new RuleError("This order is already covered by a payment, or is closed.");
     await paymentRepository.create({ orderId, paymentMethod, transactionId });
+  },
+
+  /** Money taken at the counter: recorded and marked paid in one go. */
+  async receive(orderId: number, paymentMethod: string, transactionId: string | null) {
+    requireTransactionId(paymentMethod, transactionId);
+    const payment = await paymentRepository.create({ orderId, paymentMethod, transactionId });
+    await paymentRepository.updateStatus(payment.id, "Paid");
   },
 
   async updateStatus(payment: Payment, status: PaymentStatus) {

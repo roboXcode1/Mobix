@@ -1,7 +1,8 @@
 "use client";
-import { formatMoney } from "@/business/format";
+import { CreditCard } from "lucide-react";
+import { formatDate, formatMoney } from "@/business/format";
 import type { PaymentStatus } from "@/business/models";
-import { nextPaymentStatuses } from "@/business/rules";
+import { nextPaymentStatuses, paymentMethodLabel } from "@/business/rules";
 import { paymentService } from "@/business/services/orderService";
 import { useLoad } from "@/components/hooks";
 import { ConfirmButton, Empty, Load, PageHeader, Status, TableCard } from "@/components/ui";
@@ -16,15 +17,15 @@ export default function StaffPaymentsPage() {
       <Load from={payments}>
         {(list) => list.length ? (
           <TableCard>
-            <thead><tr><th>Order</th><th>Method</th><th>Transaction ID</th><th className="num">Amount</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th>Order</th><th>Method</th><th>Transaction ID</th><th className="num">Amount</th><th>Status</th><th>Paid on</th><th><span className="sr-only">Actions</span></th></tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id}>
-                  <td className="font-medium">#{p.orderId}</td><td>{p.paymentMethod}</td><td>{p.transactionId ?? "None"}</td><td className="num">{formatMoney(p.amount)}</td><td><Status value={p.status} /></td>
+                  <td className="font-medium">#{p.orderId}</td><td>{paymentMethodLabel(p.paymentMethod)}</td><td>{p.transactionId ?? "None"}</td><td className="num">{formatMoney(p.amount)}</td><td><Status value={p.status} /></td><td>{p.paidAt ? formatDate(p.paidAt) : "Not paid"}</td>
                   <td><div className="flex justify-end gap-2">
                     {nextPaymentStatuses(p.status).map((status) => (
                       <ConfirmButton key={status} label={LABELS[status]!} variant={status === "Paid" ? "primary" : "secondary"} title={`${LABELS[status]}: order #${p.orderId}`} confirm={LABELS[status]!}
-                        message={`${formatMoney(p.amount)} by ${p.paymentMethod}. This only updates the record; no money is moved.`}
+                        message={`${formatMoney(p.amount)} by ${paymentMethodLabel(p.paymentMethod)}. This only updates the record; no money is moved.`}
                         action={() => paymentService.updateStatus(p, status)} success={`Payment is now ${status.toLowerCase()}`} onDone={payments.reload} />
                     ))}
                   </div></td>
@@ -32,7 +33,7 @@ export default function StaffPaymentsPage() {
               ))}
             </tbody>
           </TableCard>
-        ) : <Empty title="No payments yet" />}
+        ) : <Empty icon={CreditCard} title="No payments yet" />}
       </Load>
     </>
   );

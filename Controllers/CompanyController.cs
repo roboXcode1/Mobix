@@ -1,9 +1,7 @@
-using AutoMapper;
 using Microsoft.AspNetCore.Mvc;
-using Mobix.DTOs;
 using Mobix.Guard;
+using Tier_X_App.BLL.DTOs;
 using Tier_X_App.BLL.Services;
-using Tier_X_App.DAL.Model;
 
 namespace Mobix.Controllers
 {
@@ -12,84 +10,41 @@ namespace Mobix.Controllers
     public class CompanyController : ControllerBase
     {
         private readonly ICompanyService _companyService;
-        private readonly IMapper _mapper;
 
-        public CompanyController(ICompanyService companyService, IMapper mapper)
+        public CompanyController(ICompanyService companyService)
         {
             _companyService = companyService;
-            _mapper = mapper;
         }
+
 
         [HttpGet]
-        public async Task<IActionResult> GetCompanies()
-        {
-            var companies = await _companyService.GetCompanies();
-            return Ok(_mapper.Map<List<CompanyDto>>(companies));
-        }
+        public async Task<IActionResult> GetCompanies() => Ok(await _companyService.GetCompanies());
 
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetCompanyById(int id)
-        {
-            var company = await _companyService.GetCompanyById(id);
-            if (company == null)
-            {
-                return NotFound(new { message = "Company not found" });
-            }
+        public async Task<IActionResult> GetCompanyById(int id) => Ok(await _companyService.GetCompanyById(id));
 
-            return Ok(_mapper.Map<CompanyDto>(company));
-        }
-
+        // No attribute: the service allows the very first one without a login
         [HttpPost]
         public async Task<IActionResult> CreateCompany([FromBody] CreateCompanyDto dto)
         {
-            var existingCompanies = await _companyService.GetCompanies();
-            if (existingCompanies.Any())
-            {
-                if (!await SessionAccess.IsBranchManager(HttpContext))
-                {
-                    return StatusCode(403, new { message = "Forbidden: Branch Manager access required" });
-                }
-            }
-
-            var company = _mapper.Map<Company>(dto);
-            await _companyService.CreateCompany(company);
-            var result = _mapper.Map<CompanyDto>(company);
+            var result = await _companyService.CreateCompany(dto, await SessionAccess.GetUser(HttpContext));
             return CreatedAtAction(nameof(GetCompanyById), new { id = result.Id }, result);
         }
 
         [HttpPatch("{id}")]
         [BranchManagerAuthorizer]
-        public async Task<IActionResult> UpdateCompany(int id, [FromBody] CreateCompanyDto dto)
+        public async Task<IActionResult> UpdateCompany(int id, [FromBody] UpdateCompanyDto dto)
         {
-            try
-            {
-                var company = _mapper.Map<Company>(dto);
-                await _companyService.UpdateCompany(id, company);
-                return Ok(new { message = "Company updated successfully" });
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
+            await _companyService.UpdateCompany(id, dto);
+            return NoContent();
         }
 
         [HttpDelete("{id}")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> DeleteCompany(int id)
         {
-            try
-            {
-                await _companyService.DeleteCompany(id);
-                return Ok(new { message = "Company deleted successfully" });
-            }
-            catch (InvalidOperationException ex)
-            {
-                return BadRequest(new { message = ex.Message });
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { message = ex.Message });
-            }
+            await _companyService.DeleteCompany(id);
+            return NoContent();
         }
     }
 }
