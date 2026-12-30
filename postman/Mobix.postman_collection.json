@@ -197,7 +197,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "pm.test(\"Status is 200 (if 400 or 401: fill in managerEmail and managerPassword on the Variables tab)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));",
                   "if (pm.response.code < 300) {",
                   "  const body = pm.response.json();",
                   "  pm.collectionVariables.set('branchId', body.user.branchId);",
@@ -250,6 +250,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -320,6 +329,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -438,7 +456,7 @@
             "url": "{{baseUrl}}/api/Employee",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"TEST Employee\",\n  \"email\": \"employee{{runId}}@example.com\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": null,\n  \"designation\": \"Sales Employee\"\n}",
+              "raw": "{\n  \"name\": \"TEST Employee\",\n  \"email\": \"{{employeeEmail}}\",\n  \"password\": \"{{testPassword}}\",\n  \"phone\": null,\n  \"designation\": \"Sales Employee\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -447,6 +465,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('employeeEmail', `employee${Date.now()}@example.com`);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -561,20 +588,11 @@
           },
           "event": [
             {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.collectionVariables.set('employeeEmail', `employee${pm.collectionVariables.get('runId')}@example.com`);"
-                ]
-              }
-            },
-            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
@@ -660,6 +678,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -729,6 +756,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -800,6 +836,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -865,6 +910,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -984,6 +1038,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1146,6 +1209,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1183,6 +1255,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1219,6 +1300,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -1682,7 +1772,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('customerEmail', `customer${pm.collectionVariables.get('runId')}@example.com`);"
+                  "pm.collectionVariables.set('customerEmail', `customer${Date.now()}@example.com`);"
                 ]
               }
             },
@@ -1757,7 +1847,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"Status is 200 (if 401: send 'Register' first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
@@ -1871,6 +1961,15 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
@@ -2207,6 +2306,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now().toString());"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -2503,7 +2611,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
@@ -2942,7 +3050,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test(\"Status is 200 (if 400 or 401: fill in managerEmail and managerPassword on the Variables tab)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
