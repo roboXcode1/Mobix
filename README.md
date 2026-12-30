@@ -204,7 +204,6 @@ Open **http://localhost:3000**. On an empty database, go to **/setup** to add yo
 | UI setting | Purpose | Default |
 |---|---|---|
 | `API_URL` | Address of the API | `http://localhost:5274` |
-| `NEXT_PUBLIC_CURRENCY` | Currency for prices, such as `BDT` | `USD` |
 
 ---
 

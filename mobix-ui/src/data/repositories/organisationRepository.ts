@@ -12,6 +12,7 @@ export const companyRepository = {
 
 export const branchRepository = {
   list: () => http.get<Branch[]>("/Branch"),
+  get: (id: number) => http.get<Branch>(`/Branch/${id}`),
   byCompany: (companyId: number) => http.get<Branch[]>(`/Branch/company/${companyId}`),
   create: (input: BranchInput) => http.post<Branch>("/Branch", input),
   update: (id: number, input: BranchInput) => http.patch(`/Branch/${id}`, input),

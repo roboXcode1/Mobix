@@ -24,4 +24,5 @@ Each tier only uses the one below it. ESLint (`npm run lint`) fails if a page im
 Set these as environment variables or in `.env.local`:
 
 - `API_URL`: address of the API. Default `http://localhost:5274`. Read at build time for `npm start`.
-- `NEXT_PUBLIC_CURRENCY`: currency code for prices, such as `BDT`. Default `USD`.
+
+Prices are always shown in Taka, by `formatPrice` in `src/business/format.ts`.

@@ -10,11 +10,11 @@ export function OrderItems({ items, total }: { items: LineItem[]; total: number 
   const products = useProductsById();
   return (
     <TableCard>
-      <thead><tr><th>Phone</th><th className="num">Price</th><th className="num">Qty</th><th className="num">Subtotal</th></tr></thead>
+      <thead><tr><th>Product</th><th className="num">Price</th><th className="num">Qty</th><th className="num">Subtotal</th></tr></thead>
       <tbody>
         {items.map((i) => (
           <tr key={i.id}>
-            <td><div className="flex items-center gap-3">{products[i.productId] && <ProductImage product={products[i.productId]!} plain compact className="size-14 rounded-lg border border-line" />}<span>{i.productName} <span className="block text-muted">{i.productModel}</span><span className="block text-muted">{variantLabel(i)}</span></span></div></td>
+            <td><div className="flex items-center gap-3">{products[i.productId] && <ProductImage product={products[i.productId]!} compact className="size-14 rounded-lg border border-line" />}<span>{i.productName} <span className="block text-muted">{i.productModel}</span><span className="block text-muted">{variantLabel(i)}</span></span></div></td>
             <td className="num">{formatMoney(i.unitPrice)}</td><td className="num">{i.quantity}</td><td className="num">{formatMoney(i.subtotal)}</td>
           </tr>
         ))}

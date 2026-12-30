@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { errorMessage } from "@/business/errors";
 import { useToast } from "./toast";
 
@@ -44,4 +44,14 @@ export function useAction() {
     }
   };
   return { busy, run };
+}
+
+/** Whether the screen matches a media query. False while rendering on the server. */
+export function useMediaQuery(query: string) {
+  const subscribe = useCallback((changed: () => void) => {
+    const media = window.matchMedia(query);
+    media.addEventListener("change", changed);
+    return () => media.removeEventListener("change", changed);
+  }, [query]);
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
 }

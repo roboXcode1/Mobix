@@ -11,6 +11,21 @@ export const LIMITS = {
 
 export const MANAGER = "Branch Manager";
 export const LOW_STOCK = 5;
+export type StockLevel = "in" | "low" | "out";
+export const stockLevel = (quantity: number): StockLevel => (quantity <= 0 ? "out" : quantity <= LOW_STOCK ? "low" : "in");
+
+/** Same limits as ProductImageService in the BLL, which has the final say. */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_MB = 5;
+export const IMAGE_HINT = `JPG, PNG or WebP, up to ${MAX_IMAGE_MB} MB.`;
+export function imageProblem(file: File) {
+  if (!IMAGE_TYPES.includes(file.type)) return "Choose a JPG, PNG or WebP image.";
+  if (file.size > MAX_IMAGE_MB * 1024 * 1024) return `This image is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${MAX_IMAGE_MB} MB.`;
+  return file.size ? "" : "This file is empty.";
+}
+export const isUploadedImage = (url: string) => url.startsWith("/api/uploads/");
+export const isImageAddress = (url: string) => isUploadedImage(url) || /^https?:\/\//i.test(url);
+
 // The names are the API's; the labels are for people.
 export const PAYMENT_METHODS = [
   { value: "Cash", label: "Cash on delivery" },

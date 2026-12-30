@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" fill="none">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4f79f5"/><stop offset="1" stop-color="#1d44c4"/></linearGradient>
+    <linearGradient id="d" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#24315f"/><stop offset="1" stop-color="#0b1437"/></linearGradient>
+    <linearGradient id="l" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dfe8ff"/><stop offset="1" stop-color="#b3c6fb"/></linearGradient>
+  </defs>
+  <ellipse cx="320" cy="396" rx="290" ry="18" fill="#0b1437" opacity=".07"/>
+  <!-- laptop -->
+  <rect x="120" y="96" width="356" height="236" rx="16" fill="#0b1437"/>
+  <rect x="132" y="108" width="332" height="208" rx="7" fill="url(#s)"/>
+  <path d="M132 262c70-64 128-10 190-52s86-74 142-62v161a7 7 0 0 1-7 7H139a7 7 0 0 1-7-7z" fill="#fff" opacity=".14"/>
+  <path d="M76 332h444l-14 22a12 12 0 0 1-10 6H100a12 12 0 0 1-10-6z" fill="#c9d1e2"/>
+  <rect x="76" y="328" width="444" height="8" rx="4" fill="#e2e7f1"/>
+  <!-- tablet -->
+  <rect x="396" y="152" width="164" height="234" rx="16" fill="#0b1437" stroke="#fff" stroke-width="5"/>
+  <rect x="408" y="165" width="140" height="208" rx="6" fill="url(#l)"/>
+  <circle cx="478" cy="246" r="38" fill="#fff" opacity=".6"/>
+  <path d="M408 330c36-30 80-6 140-42v79a6 6 0 0 1-6 6H414a6 6 0 0 1-6-6z" fill="#2453e6" opacity=".35"/>
+  <!-- phone -->
+  <rect x="318" y="236" width="82" height="160" rx="16" fill="#0b1437" stroke="#fff" stroke-width="5"/>
+  <rect x="326" y="244" width="66" height="144" rx="9" fill="url(#d)"/>
+  <rect x="347" y="250" width="24" height="6" rx="3" fill="#0b1437"/>
+  <circle cx="359" cy="312" r="19" fill="#2453e6"/>
+  <!-- headphones -->
+  <path d="M58 330v-34a62 62 0 0 1 124 0v34" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+  <path d="M58 330v-34a62 62 0 0 1 124 0v34" stroke="#24315f" stroke-width="13" stroke-linecap="round"/>
+  <rect x="38" y="316" width="38" height="70" rx="17" fill="#2453e6" stroke="#fff" stroke-width="5"/>
+  <rect x="164" y="316" width="38" height="70" rx="17" fill="#2453e6" stroke="#fff" stroke-width="5"/>
+  <!-- watch -->
+  <path d="M568 288h42l-5-32h-32zM568 366h42l-5 32h-32z" fill="#24315f"/>
+  <rect x="558" y="284" width="62" height="86" rx="18" fill="#0b1437" stroke="#fff" stroke-width="5"/>
+  <circle cx="589" cy="327" r="17" stroke="#4f79f5" stroke-width="5"/>
+  <path d="M589 317v10l7 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</svg>

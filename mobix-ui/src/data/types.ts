@@ -19,7 +19,7 @@ export interface ProductVariant extends VariantAttributes {
 export interface Product {
   id: number; name: string; model: string; description: string | null; imageUrl: string | null;
   brandId: number; brandName: string | null; categoryId: number; categoryName: string | null;
-  minPrice: number; maxPrice: number; totalAvailableStock: number; isAvailable: boolean; variants: ProductVariant[];
+  minPrice: number; maxPrice: number; totalAvailableStock: number; isAvailable: boolean; isActive: boolean; variants: ProductVariant[];
 }
 export interface Stock extends VariantAttributes {
   id: number; productVariantId: number; productId: number; productName: string | null; productModel: string | null;

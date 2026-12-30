@@ -1,8 +1,8 @@
 import {
   branchRepository, companyRepository, dashboardRepository, employeeRepository,
 } from "@/data/repositories/organisationRepository";
-import type { BranchInput, CompanyInput, Employee, EmployeeInput, ManagerInput, User } from "../models";
-import { RuleError } from "../rules";
+import type { Branch, BranchInput, CompanyInput, Employee, EmployeeInput, ManagerInput, User } from "../models";
+import { requireId, RuleError } from "../rules";
 
 export const companyService = {
   list: () => companyRepository.list(),
@@ -16,8 +16,20 @@ export const companyService = {
   },
 };
 
+/** Matches a branch's name or address. */
+export const filterBranches = (branches: Branch[], search: string) => {
+  const wanted = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return branches.filter((b) => wanted.every((w) => `${b.name} ${b.address}`.toLowerCase().includes(w)));
+};
+export const directionsUrl = (branch: Branch) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${branch.name}, ${branch.address}`)}`;
+
 export const branchService = {
   list: () => branchRepository.list(),
+  async get(id: number) {
+    requireId(id, "Branch");
+    return branchRepository.get(id);
+  },
   async save(id: number | null, input: BranchInput) {
     if (id === null) await branchRepository.create(input);
     else await branchRepository.update(id, input);

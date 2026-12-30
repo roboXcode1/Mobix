@@ -11,7 +11,7 @@ export function onSessionExpired(handler: (() => void) | null) {
 }
 
 function readMessage(status: number, body: unknown): string {
-  if (status >= 500) return "The server couldn't complete this request. Check that the Mobix API is running, then try again.";
+  if (status >= 500) return "Something went wrong on our side. Please try again in a moment.";
   if (body && typeof body === "object") {
     // ASP.NET model validation: { errors: { Field: ["message"] } }
     if ("errors" in body && body.errors && typeof body.errors === "object") {
@@ -29,8 +29,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     response = await fetch(`/api${path}`, {
       method,
       cache: "no-store",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || body instanceof FormData ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");

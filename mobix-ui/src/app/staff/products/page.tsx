@@ -1,65 +1,156 @@
 "use client";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Power, Search, SearchX, Trash2 } from "lucide-react";
 import { Fragment, useState } from "react";
-import { formatMoney, formatPriceRange, variantLabel } from "@/business/format";
-import type { NamedItem, Product, ProductInput, ProductVariant, VariantInput } from "@/business/models";
-import { LIMITS } from "@/business/rules";
-import { brandService, categoryService, productService, variantService } from "@/business/services/catalogService";
-import { FormButton, type FieldSpec, type Values } from "@/components/form";
-import { useLoad } from "@/components/hooks";
+import { formatPriceRange } from "@/business/format";
+import type { NamedItem, Product } from "@/business/models";
+import { stockLevel, type StockLevel } from "@/business/rules";
+import { brandService, categoryService, PRODUCT_SORTS, productService, queryProducts, type ProductSort, type StaffProductQuery } from "@/business/services/catalogService";
+import { ActionMenu } from "@/components/actionMenu";
+import { useAction, useLoad, useMediaQuery } from "@/components/hooks";
 import { ProductImage } from "@/components/product";
-import { Button, ConfirmButton, Empty, LinkButton, Load, PageHeader, TableCard } from "@/components/ui";
+import { Badge, Button, Empty, Input, LinkButton, Load, PageHeader } from "@/components/ui";
+import { DeleteDialog, ProductDialog, Variants } from "./productDialogs";
 
-const choices = (items: NamedItem[]) => items.map((i) => ({ value: i.id, label: i.name }));
-const productFields = (brands: NamedItem[], categories: NamedItem[], p?: Product): FieldSpec[] => [
-  { name: "name", label: "Name", value: p?.name, maxLength: LIMITS.title },
-  { name: "model", label: "Model", value: p?.model, maxLength: LIMITS.model },
-  { name: "brandId", label: "Brand", type: "select", value: p?.brandId, options: choices(brands) },
-  { name: "categoryId", label: "Category", type: "select", value: p?.categoryId, options: choices(categories) },
-  { name: "imageUrl", label: "Product Image URL", type: "url", value: p?.imageUrl, maxLength: LIMITS.imageUrl, optional: true, preview: true, placeholder: "https://example.com/product-image.jpg", hint: "A direct link to the picture itself." },
-  { name: "description", label: "Description", type: "textarea", value: p?.description, maxLength: LIMITS.description, optional: true },
-];
-const variantFields = (v?: ProductVariant): FieldSpec[] => [
-  { name: "sku", label: "SKU", value: v?.sku, maxLength: LIMITS.sku, hint: "A stock code no other version uses." },
-  { name: "color", label: "Color", value: v?.color, maxLength: LIMITS.color },
-  { name: "ram", label: "RAM", value: v?.ram, maxLength: LIMITS.spec, optional: true, placeholder: "8GB" },
-  { name: "storage", label: "Storage", value: v?.storage, maxLength: LIMITS.spec, optional: true, placeholder: "256GB" },
-  { name: "price", label: "Price", type: "number", value: v?.price, min: 0.01, max: LIMITS.price, step: 0.01 },
-];
-const readProduct = (v: Values): ProductInput => ({
-  name: v.text("name"), model: v.text("model"), brandId: v.number("brandId"), categoryId: v.number("categoryId"),
-  imageUrl: v.optional("imageUrl"), description: v.optional("description"),
-});
-const readVariant = (v: Values): VariantInput => ({
-  sku: v.text("sku"), color: v.text("color"), ram: v.optional("ram"), storage: v.optional("storage"), price: v.number("price"),
-});
+const PAGE_SIZE = 10;
+const START: StaffProductQuery = { search: "", brandId: "", categoryId: "", stock: "", sort: "newest" };
+const STOCK = {
+  in: { label: "In stock", tone: "success" },
+  low: { label: "Low stock", tone: "warning" },
+  out: { label: "Out of stock", tone: "danger" },
+} as const;
 
-/** The versions of one product, listed under its row. */
-function Variants({ product, onChange }: { product: Product; onChange: () => void }) {
+function StockBadge({ quantity }: { quantity: number }) {
+  const { label, tone } = STOCK[stockLevel(quantity)];
+  return <Badge tone={tone} className="whitespace-nowrap">{label}</Badge>;
+}
+
+type Change = (change: Partial<StaffProductQuery>) => void;
+function Toolbar({ query, onChange, brands, categories }: { query: StaffProductQuery; onChange: Change; brands: NamedItem[]; categories: NamedItem[] }) {
+  const items = (list: NamedItem[]) => list.map((i) => <option key={i.id} value={i.id}>{i.name}</option>);
   return (
-    <div className="space-y-3">
-      <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
-        {product.variants.map((v) => (
-          <li key={v.id} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-            <span className="min-w-48 flex-1"><span className="font-medium">{variantLabel(v)}</span><span className="block text-muted">SKU {v.sku}</span></span>
-            <span className="tabular-nums">{formatMoney(v.price)}</span>
-            <span className="text-muted tabular-nums">{v.totalAvailableStock} in all branches</span>
-            <span className="flex gap-2">
-              <FormButton label="Edit" variant="secondary" title={`Edit ${variantLabel(v)}`} submit="Save version" success="Version saved" fields={variantFields(v)} onSubmit={(values) => variantService.save(product.id, v.id, readVariant(values))} onDone={onChange} />
-              <ConfirmButton label="Delete" title={`Delete ${variantLabel(v)}?`} message="A version with stock, orders or carts can't be deleted, and a product keeps at least one." confirm="Delete version" danger action={() => variantService.remove(v.id)} success="Version deleted" onDone={onChange} />
-            </span>
-          </li>
-        ))}
-      </ul>
-      <FormButton label="Add version" title={`Add a version of ${product.name}`} submit="Add version" success="Version added" fields={variantFields()} onSubmit={(values) => variantService.save(product.id, null, readVariant(values))} onDone={onChange} />
+    <div role="search" aria-label="Product list" className="mb-4 grid grid-cols-2 gap-3 rounded-2xl border border-line bg-surface p-4 shadow-card md:grid-cols-4 xl:grid-cols-[minmax(0,1fr)_repeat(4,minmax(0,9.25rem))]">
+      <div className="relative col-span-2 md:col-span-4 xl:col-span-1">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+        <Input type="search" value={query.search} onChange={(e) => onChange({ search: e.target.value })} aria-label="Search by name, model or SKU" placeholder="Name, model or SKU" className="!pl-10" />
+      </div>
+      <select aria-label="Brand" value={query.brandId} onChange={(e) => onChange({ brandId: e.target.value })} className="control truncate !px-3"><option value="">All brands</option>{items(brands)}</select>
+      <select aria-label="Category" value={query.categoryId} onChange={(e) => onChange({ categoryId: e.target.value })} className="control truncate !px-3"><option value="">All categories</option>{items(categories)}</select>
+      <select aria-label="Stock status" value={query.stock} onChange={(e) => onChange({ stock: e.target.value as StockLevel | "" })} className="control truncate !px-3">
+        <option value="">Any stock</option>{Object.entries(STOCK).map(([level, { label }]) => <option key={level} value={level}>{label}</option>)}
+      </select>
+      <select aria-label="Sort by" value={query.sort} onChange={(e) => onChange({ sort: e.target.value as ProductSort })} className="control truncate !px-3">
+        {Object.entries(PRODUCT_SORTS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+      </select>
     </div>
   );
 }
 
-export default function StaffProductsPage() {
+function ProductList({ products, brands, categories, reload }: { products: Product[]; brands: NamedItem[]; categories: NamedItem[]; reload: () => void }) {
+  const [query, setQuery] = useState(START);
+  const [wantedPage, setPage] = useState(1);
   const [open, setOpen] = useState<number | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "edit" | "delete"; product: Product } | null>(null);
+  const { busy, run } = useAction();
+  const asTable = useMediaQuery("(min-width: 48rem)");
+  const allColumns = useMediaQuery("(min-width: 80rem)");
+
+  const change: Change = (part) => { setQuery({ ...query, ...part }); setPage(1); };
+  const found = queryProducts(products, query);
+  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  // The list can get shorter, after a delete for example.
+  const page = Math.min(wantedPage, pages);
+  const start = (page - 1) * PAGE_SIZE;
+  const shown = found.slice(start, start + PAGE_SIZE);
+  const filtered = !!(query.search.trim() || query.brandId || query.categoryId || query.stock);
+
+  const details = (p: Product) => (
+    <div className="flex min-w-0 items-center gap-3">
+      <ProductImage product={p} compact className="size-12 rounded-lg border border-line" />
+      <div className="min-w-0">
+        <p className="font-medium break-words">{p.name}</p>
+        <p className="break-words text-muted">{p.model}</p>
+        {!allColumns && <p className="text-xs break-words text-muted">{p.brandName}, {p.categoryName}</p>}
+        {p.isActive === false && <Badge className="mt-1">Inactive</Badge>}
+      </div>
+    </div>
+  );
+  const actions = (p: Product) => (
+    <div className="flex justify-end gap-2">
+      <Button variant="secondary" className="!px-3 max-md:flex-1" aria-expanded={open === p.id} aria-label={`Versions of ${p.name}`} onClick={() => setOpen(open === p.id ? null : p.id)}>
+        Versions ({p.variants.length})<ChevronDown className={`size-4 transition-transform ${open === p.id ? "rotate-180" : ""}`} aria-hidden="true" />
+      </Button>
+      <ActionMenu label={`More actions for ${p.name}`} actions={[
+        { label: "Edit", icon: Pencil, onSelect: () => setDialog({ kind: "edit", product: p }) },
+        ...(p.isActive === false ? [{ label: "Activate", icon: Power, onSelect: async () => {
+          if (!busy && await run(() => productService.setActive(p.id, true), `${p.name} is back in the shop`)) reload();
+        } }] : []),
+        { label: "Delete", icon: Trash2, danger: true, onSelect: () => setDialog({ kind: "delete", product: p }) },
+      ]} />
+    </div>
+  );
+
+  return (
+    <>
+      <Toolbar query={query} onChange={change} brands={brands} categories={categories} />
+      <div className="mb-3 flex min-h-11 items-center justify-between gap-3 text-sm">
+        <p role="status" className="text-muted">{found.length} {found.length === 1 ? "product" : "products"}{filtered && ` of ${products.length}`}</p>
+        {filtered && <Button variant="quiet" className="!px-0" onClick={() => change({ ...START, sort: query.sort })}>Clear filters</Button>}
+      </div>
+      {!shown.length ? <Empty icon={SearchX} title="No products match">Try another word, or clear the filters.</Empty> : asTable ? (
+        <div className="rounded-2xl border border-line bg-surface shadow-card [&_td]:!px-3 [&_th]:!px-3 [&_th:first-child]:rounded-tl-2xl [&_th:last-child]:rounded-tr-2xl [&_tr>:first-child]:!pl-5 [&_tr>:last-child]:!pr-5">
+          <table className="table !min-w-0 table-fixed">
+            <thead><tr><th>Product</th>{allColumns && <><th className="w-[7.5rem]">Brand</th><th className="w-[7.5rem]">Category</th></>}<th className="num w-[7.5rem]">Price</th><th className="w-[8rem]">Total stock</th><th className="w-[13.75rem]"><span className="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              {shown.map((p) => (
+                <Fragment key={p.id}>
+                  <tr>
+                    <td>{details(p)}</td>
+                    {allColumns && <><td className="break-words">{p.brandName}</td><td className="break-words">{p.categoryName}</td></>}
+                    <td className="num break-words">{formatPriceRange(p.minPrice, p.maxPrice)}</td>
+                    <td><p className="mb-1 font-medium tabular-nums">{p.totalAvailableStock}</p><StockBadge quantity={p.totalAvailableStock} /></td>
+                    <td>{actions(p)}</td>
+                  </tr>
+                  {open === p.id && <tr><td colSpan={allColumns ? 6 : 4} className="!bg-paper"><Variants product={p} onChange={reload} /></td></tr>}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {shown.map((p) => (
+            <li key={p.id} className="rounded-2xl border border-line bg-surface p-4 text-sm shadow-card">
+              {details(p)}
+              <div className="my-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-base font-bold text-navy tabular-nums">{formatPriceRange(p.minPrice, p.maxPrice)}</p>
+                <p className="flex items-center gap-2"><span className="text-muted tabular-nums">Total stock: {p.totalAvailableStock}</span><StockBadge quantity={p.totalAvailableStock} /></p>
+              </div>
+              {actions(p)}
+              {open === p.id && <div className="mt-4"><Variants product={p} onChange={reload} /></div>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {found.length > PAGE_SIZE && (
+        <nav aria-label="Pages" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p className="text-muted tabular-nums">{start + 1} to {start + shown.length} of {found.length}</p>
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" aria-label="Previous page" className="!px-3" disabled={page === 1} onClick={() => setPage(page - 1)}><ChevronLeft className="size-4" aria-hidden="true" /></Button>
+            <span className="px-1 tabular-nums">Page {page} of {pages}</span>
+            <Button variant="secondary" aria-label="Next page" className="!px-3" disabled={page === pages} onClick={() => setPage(page + 1)}><ChevronRight className="size-4" aria-hidden="true" /></Button>
+          </div>
+        </nav>
+      )}
+      {dialog?.kind === "edit" && <ProductDialog product={dialog.product} products={products} brands={brands} categories={categories} onClose={() => setDialog(null)} onDone={reload} />}
+      {dialog?.kind === "delete" && <DeleteDialog product={dialog.product} onClose={() => setDialog(null)} onDone={reload} />}
+    </>
+  );
+}
+
+export default function StaffProductsPage() {
+  const [adding, setAdding] = useState(false);
   const page = useLoad(async () => {
-    const [products, brands, categories] = await Promise.all([productService.find(), brandService.find(), categoryService.find()]);
+    const [products, brands, categories] = await Promise.all([productService.findAll(), brandService.find(), categoryService.find()]);
     return { products, brands, categories };
   });
   return (
@@ -68,30 +159,11 @@ export default function StaffProductsPage() {
         const ready = brands.length > 0 && categories.length > 0;
         return (
           <>
-            <PageHeader title="Products" note="A product has one or more versions, each with its own price and stock.">{ready && <FormButton label="Add product" title="Add product" submit="Add product" success="Product added" fields={[...productFields(brands, categories), ...variantFields()]} onSubmit={(v) => productService.create(readProduct(v), readVariant(v))} onDone={page.reload} />}</PageHeader>
+            <PageHeader title="Products" note="A product has one or more versions, each with its own price and stock.">{ready && <Button onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden="true" />Add product</Button>}</PageHeader>
             {!ready ? <Empty title="Add a brand and a category first"><LinkButton href="/staff/catalog" className="mt-2">Brands and categories</LinkButton></Empty>
-              : !products.length ? <Empty title="No products yet" /> : (
-              <TableCard>
-                <thead><tr><th>Phone</th><th>Brand</th><th>Category</th><th className="num">Price</th><th className="num">All branches</th><th><span className="sr-only">Actions</span></th></tr></thead>
-                <tbody>
-                  {products.map((p) => (
-                    <Fragment key={p.id}>
-                      <tr>
-                        <td><div className="flex items-center gap-3"><ProductImage product={p} compact className="size-12 shrink-0 rounded-lg border border-line" /><span><span className="font-medium">{p.name}</span> <span className="block text-muted">{p.model}</span></span></div></td><td>{p.brandName}</td><td>{p.categoryName}</td><td className="num">{formatPriceRange(p.minPrice, p.maxPrice)}</td><td className="num">{p.totalAvailableStock}</td>
-                        <td><div className="flex justify-end gap-2">
-                          <Button variant="secondary" aria-expanded={open === p.id} aria-label={`Versions of ${p.name}`} onClick={() => setOpen(open === p.id ? null : p.id)}>
-                            <ChevronDown className={`size-4 transition-transform ${open === p.id ? "rotate-180" : ""}`} aria-hidden="true" />Versions ({p.variants.length})
-                          </Button>
-                          <FormButton label="Edit" variant="secondary" title={`Edit ${p.name}`} submit="Save product" success="Product saved" fields={productFields(brands, categories, p)} onSubmit={(v) => productService.update(p.id, readProduct(v))} onDone={page.reload} />
-                          <ConfirmButton label="Delete" title={`Delete ${p.name}?`} message="Products with stock, orders or carts can't be deleted." confirm="Delete product" danger action={() => productService.remove(p.id)} success="Product deleted" onDone={page.reload} />
-                        </div></td>
-                      </tr>
-                      {open === p.id && <tr><td colSpan={6} className="!bg-paper"><Variants product={p} onChange={page.reload} /></td></tr>}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </TableCard>
-            )}
+              : !products.length ? <Empty title="No products yet" />
+              : <ProductList products={products} brands={brands} categories={categories} reload={page.reload} />}
+            {adding && <ProductDialog products={products} brands={brands} categories={categories} onClose={() => setAdding(false)} onDone={page.reload} />}
           </>
         );
       }}

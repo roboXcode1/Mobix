@@ -1,29 +1,35 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Noto_Sans_Bengali } from "next/font/google";
+import { CatalogProvider } from "@/components/catalogMenu";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { MotionProvider } from "@/components/motion";
 import { SessionProvider } from "@/components/session";
+import { SiteMain } from "@/components/siteMain";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+// Inter has no ৳ sign. Browsers fetch this only for Bengali characters.
+const bengali = Noto_Sans_Bengali({ variable: "--font-bengali", subsets: ["bengali"], preload: false });
 
 export const metadata: Metadata = {
   title: { default: "Mobix", template: "%s | Mobix" },
-  description: "Browse phones, check stock at each branch and order online.",
+  description: "Shop phones, laptops, watches, audio and accessories. Check stock at each Mobix branch and order online.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`} data-scroll-behavior="smooth">
+    <html lang="en" className={`${inter.variable} ${bengali.variable} h-full antialiased`} data-scroll-behavior="smooth">
       <body className="flex min-h-full flex-col font-sans">
         <MotionProvider>
           <ToastProvider>
             <SessionProvider>
-              <Header />
-              <main className="shell flex-1 py-8">{children}</main>
-              <Footer />
+              <CatalogProvider>
+                <Header />
+                <SiteMain>{children}</SiteMain>
+                <Footer />
+              </CatalogProvider>
             </SessionProvider>
           </ToastProvider>
         </MotionProvider>
