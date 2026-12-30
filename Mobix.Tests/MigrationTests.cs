@@ -50,6 +50,7 @@ INSERT INTO payments (OrderId, Amount, PaymentMethod, Status) VALUES (1, 300, 'C
 
             Assert.Equal("Acme", (await _db.Brands.SingleAsync()).Name);
             Assert.All(await _db.Products.ToListAsync(), p => Assert.Equal(1, p.BrandId));
+            Assert.All(await _db.Products.ToListAsync(), p => Assert.True(p.IsActive));
 
             var variants = await _db.ProductVariants.OrderBy(v => v.ProductId).ToListAsync();
             Assert.Equal(["P1-DEFAULT", "P2-DEFAULT"], variants.Select(v => v.SKU));

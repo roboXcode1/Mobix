@@ -39,8 +39,10 @@ namespace Tier_X_App.BLL.Services
         {
             CheckQuantity(dto.Quantity);
 
-            if (await _variantRepo.GetVariantById(dto.ProductVariantId) == null)
-                throw new NotFoundException("Product variant not found");
+            var variant = await _variantRepo.GetVariantById(dto.ProductVariantId)
+                ?? throw new NotFoundException("Product variant not found");
+            if (!variant.Product!.IsActive)
+                throw new ConflictException($"'{variant.Product.Name}' is no longer sold");
 
             var cart = await GetOrCreateActiveCart(customerId);
 

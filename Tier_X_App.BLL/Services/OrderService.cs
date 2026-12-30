@@ -215,6 +215,9 @@ namespace Tier_X_App.BLL.Services
                 if (!variants.TryGetValue(variantId, out var variant))
                     throw new NotFoundException($"Product variant {variantId} not found");
 
+                if (!variant.Product!.IsActive)
+                    throw new ConflictException($"'{variant.Product.Name}' is no longer sold");
+
                 var quantity = (int)total;
                 if (!await _stockRepo.TryDeductStock(variantId, order.BranchId, quantity))
                     throw new ConflictException($"Insufficient stock for '{variant.Product?.Name} ({variant.Color})' in the selected branch");

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Mobix.Guard;
+using Tier_X_App.BLL;
 using Tier_X_App.BLL.DTOs;
 using Tier_X_App.BLL.Services;
 
@@ -10,19 +11,23 @@ namespace Mobix.Controllers
     public class ProductController : ControllerBase
     {
         private readonly IProductService _productService;
+        private readonly IProductImageService _imageService;
 
-        public ProductController(IProductService productService)
+        public ProductController(IProductService productService, IProductImageService imageService)
         {
             _productService = productService;
+            _imageService = imageService;
         }
 
 
+        // Only employees can ask for inactive products; everyone else gets the shop's list
         [HttpGet]
-        public async Task<IActionResult> GetProducts() => Ok(await _productService.GetProducts());
+        public async Task<IActionResult> GetProducts([FromQuery] bool includeInactive = false) =>
+            Ok(await _productService.GetProducts(includeInactive && await IsEmployee()));
 
         // With variants, prices and the stock of each variant per branch
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetProductById(int id) => Ok(await _productService.GetProductById(id));
+        public async Task<IActionResult> GetProductById(int id) => Ok(await _productService.GetProductById(id, await IsEmployee()));
 
         [HttpGet("search")]
         public async Task<IActionResult> SearchProducts(
@@ -47,6 +52,25 @@ namespace Mobix.Controllers
             return NoContent();
         }
 
+        // Takes a product out of the shop, or puts it back, without touching its history
+        [HttpPatch("{id}/active")]
+        [RoleAuthorizer("Employee")]
+        public async Task<IActionResult> SetActive(int id, [FromBody] UpdateProductActiveDto dto)
+        {
+            await _productService.SetActive(id, dto.IsActive!.Value);
+            return NoContent();
+        }
+
+        // Stores a picture and returns the address to save as the product's ImageUrl
+        [HttpPost("image")]
+        [RoleAuthorizer("Employee")]
+        [RequestSizeLimit(BusinessLimits.MaxImageBytes + 1024 * 1024)]
+        public async Task<IActionResult> UploadImage(IFormFile file)
+        {
+            await using var content = file.OpenReadStream();
+            return StatusCode(201, new { imageUrl = await _imageService.Upload(content, file.Length) });
+        }
+
         [HttpDelete("{id}")]
         [RoleAuthorizer("Employee")]
         public async Task<IActionResult> DeleteProduct(int id)
@@ -54,5 +78,8 @@ namespace Mobix.Controllers
             await _productService.DeleteProduct(id);
             return NoContent();
         }
+
+        private async Task<bool> IsEmployee() =>
+            (await SessionAccess.GetUser(HttpContext))?.Role == "Employee";
     }
 }

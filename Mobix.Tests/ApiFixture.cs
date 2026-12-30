@@ -14,6 +14,7 @@ namespace Mobix.Tests
     {
         private const string Password = "test-password-1";
         private readonly string _connectionString = LocalDb.NewConnectionString();
+        private readonly string _uploads = Path.Combine(Path.GetTempPath(), $"MobixTests_{Guid.NewGuid():N}");
         private int _sequence;
 
         public int BranchId { get; private set; }
@@ -26,6 +27,7 @@ namespace Mobix.Tests
         {
             builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:AppDbContext", _connectionString);
+            builder.UseSetting("Uploads:Path", _uploads);
         }
 
         public async Task InitializeAsync()
@@ -65,6 +67,8 @@ namespace Mobix.Tests
             }
 
             await base.DisposeAsync();
+            if (Directory.Exists(_uploads))
+                Directory.Delete(_uploads, true);
         }
 
         public async Task<HttpClient> LogIn(string email)

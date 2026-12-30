@@ -24,9 +24,9 @@ namespace Tier_X_App.DAL.Repositories
                 .AsSplitQuery();
         }
 
-        public async Task<IEnumerable<Product>> GetProducts()
+        public async Task<IEnumerable<Product>> GetProducts(bool includeInactive)
         {
-            return await WithDetails().OrderBy(p => p.Id).ToListAsync();
+            return await WithDetails().Where(p => includeInactive || p.IsActive).OrderBy(p => p.Id).ToListAsync();
         }
 
         public async Task<Product?> GetProductById(int id)
@@ -36,7 +36,7 @@ namespace Tier_X_App.DAL.Repositories
 
         public async Task<IEnumerable<Product>> SearchProducts(string? keyword, int? brandId, int? categoryId)
         {
-            var query = WithDetails();
+            var query = WithDetails().Where(p => p.IsActive);
 
             if (!string.IsNullOrWhiteSpace(keyword))
             {

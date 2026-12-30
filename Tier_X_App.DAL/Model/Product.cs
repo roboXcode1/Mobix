@@ -23,6 +23,9 @@ namespace Tier_X_App.DAL.Model
         [MaxLength(500)]
         public string? ImageUrl { get; set; }
 
+        // Inactive products stay on old orders but are no longer sold or shown in the shop
+        public bool IsActive { get; set; } = true;
+
         public int BrandId { get; set; }
 
         public Brand? Brand { get; set; }

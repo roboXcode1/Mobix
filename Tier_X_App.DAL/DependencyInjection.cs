@@ -2,12 +2,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Tier_X_App.DAL.EF;
 using Tier_X_App.DAL.Repositories;
+using Tier_X_App.DAL.Storage;
 
 namespace Tier_X_App.DAL
 {
     public static class DependencyInjection
     {
-        public static IServiceCollection AddDataAccess(this IServiceCollection services, string connectionString)
+        public static IServiceCollection AddDataAccess(this IServiceCollection services, string connectionString, string uploadsPath)
         {
             services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
 
@@ -25,6 +26,8 @@ namespace Tier_X_App.DAL
             services.AddScoped<ICartItemRepository, CartItemRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();
+
+            services.AddSingleton<IProductImageStore>(new ProductImageStore(uploadsPath));
 
             return services;
         }

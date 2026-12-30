@@ -5,6 +5,7 @@ namespace Tier_X_App.BLL
     {
         public const int MaxCartQuantity = 1_000;
         public const int MaxStockQuantity = 1_000_000;
+        public const int MaxImageBytes = 5 * 1024 * 1024;
         public const decimal MaxPrice = 100_000_000m;
     }
 }
