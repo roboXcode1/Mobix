@@ -6,15 +6,32 @@
 
 One system for online shopping, counter sales, branch stock and staff.
 
+### 🌐 [mobix-kappa.vercel.app](https://mobix-kappa.vercel.app)
+
+[![Live website](https://img.shields.io/website?url=https%3A%2F%2Fmobix-kappa.vercel.app&style=for-the-badge&label=Live%20website&up_message=online&down_message=offline)](https://mobix-kappa.vercel.app)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 ![SQL Server](https://img.shields.io/badge/SQL_Server-EF_Core_10-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)
 
-[About](#-about) · [Features](#-features) · [Architecture](#-architecture) · [Quick start](#-quick-start) · [API](#-api) · [Testing](#-testing)
+[Live website](#-live-website) · [About](#-about) · [Features](#-features) · [Architecture](#-architecture) · [Quick start](#-quick-start) · [API](#-api) · [Testing](#-testing)
 
 </div>
+
+---
+
+## 🌐 Live website
+
+**[Open Mobix](https://mobix-kappa.vercel.app)** and browse without an account:
+
+| Page | What you can do |
+|---|---|
+| [Products](https://mobix-kappa.vercel.app/products) | Search, filter by brand or category, see prices and stock |
+| [Branches](https://mobix-kappa.vercel.app/branches) | Find a showroom and its contact details |
+| [Sign up](https://mobix-kappa.vercel.app/register) | Create a customer account to order |
+
+The website runs on Vercel, and the API and SQL Server database on MonsterASP.NET. Changes to `mobix-ui` on `main` are published automatically; the API is uploaded by hand.
 
 ---
 
