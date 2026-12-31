@@ -51,6 +51,37 @@ namespace Tier_X_App.BLL.DTOs
         public string NewPassword { get; set; } = string.Empty;
     }
 
+    // For a user who signed up with Google or GitHub and has no password yet
+    public class SetPasswordDto
+    {
+        [Required(ErrorMessage = "New password is required")]
+        [MinLength(6, ErrorMessage = "New password must be at least 6 characters long")]
+        public string NewPassword { get; set; } = string.Empty;
+    }
+
+    // What Google or GitHub said about the person signing in
+    public class ExternalIdentityDto
+    {
+        public string Provider { get; set; } = string.Empty;
+        public string ProviderUserId { get; set; } = string.Empty;
+        // Null when the provider has not verified an email
+        public string? VerifiedEmail { get; set; }
+        public string? Name { get; set; }
+    }
+
+    public class SignInMethodsDto
+    {
+        public bool HasPassword { get; set; }
+        public List<ExternalProviderDto> Providers { get; set; } = new();
+    }
+
+    public class ExternalProviderDto
+    {
+        public string Provider { get; set; } = string.Empty;
+        public bool Configured { get; set; }
+        public bool Linked { get; set; }
+    }
+
     public class UserDto
     {
         public string Id { get; set; } = string.Empty;

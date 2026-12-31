@@ -1,4 +1,5 @@
 using Microsoft.Extensions.FileProviders;
+using Mobix.Guard;
 using Mobix.Middleware;
 using Tier_X_App.BLL;
 
@@ -36,6 +37,8 @@ builder.Services.AddSession(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.None;
 });
 
+builder.Services.AddSocialLogin(builder.Configuration);
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -65,6 +68,9 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseSession();
+
+// Answers the provider callbacks, /signin-google and /signin-github
+app.UseAuthentication();
 
 app.UseAuthorization();
 

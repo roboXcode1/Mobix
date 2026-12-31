@@ -16,6 +16,7 @@ namespace Tier_X_App.DAL
             services.AddScoped<ICompanyRepository, CompanyRepository>();
             services.AddScoped<IBranchRepository, BranchRepository>();
             services.AddScoped<IApplicationUserRepository, ApplicationUserRepository>();
+            services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();
             services.AddScoped<IEmployeeRepository, EmployeeRepository>();
             services.AddScoped<IBrandRepository, BrandRepository>();
             services.AddScoped<ICategoryRepository, CategoryRepository>();

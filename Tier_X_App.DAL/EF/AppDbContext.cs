@@ -13,6 +13,7 @@ namespace Tier_X_App.DAL.EF
         public DbSet<Company> Companies { get; set; }
         public DbSet<Branch> Branches { get; set; }
         public DbSet<ApplicationUser> ApplicationUsers { get; set; }
+        public DbSet<ExternalLogin> ExternalLogins { get; set; }
         public DbSet<Employee> Employees { get; set; }
         public DbSet<Brand> Brands { get; set; }
         public DbSet<Category> Categories { get; set; }

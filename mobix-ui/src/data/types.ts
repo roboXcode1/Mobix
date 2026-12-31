@@ -88,6 +88,8 @@ export interface ProductInput {
 }
 export type VariantInput = VariantAttributes & { price: number };
 export type NewProductInput = ProductInput & { variants: VariantInput[] };
+export type SocialProvider = "google" | "github";
+export interface SignInMethods { hasPassword: boolean; providers: { provider: SocialProvider; configured: boolean; linked: boolean }[] }
 export interface RegisterInput { name: string; email: string; password: string; phone: string | null }
 export interface EmployeeInput extends RegisterInput { designation: string }
 export interface ManagerInput extends RegisterInput { branchId: number }

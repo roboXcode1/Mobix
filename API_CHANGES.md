@@ -60,6 +60,11 @@ Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Bran
 | GET /api/Auth/me | Signed in | | 200 |
 | PATCH /api/Auth/profile | Signed in | `{"name":"Rana K","phone":"0171"}` | 204 |
 | PATCH /api/Auth/change-password | Signed in | `{"currentPassword":"secret1","newPassword":"secret2"}` | 204 |
+| POST /api/Auth/set-password | Signed in, no password yet | `{"newPassword":"secret1"}` | 204 |
+| GET /api/Auth/external/{provider} | Public. `google` or `github`; open it as a page. `?next=/path`, or `?link=true` when signed in | | 302 |
+| GET /api/Auth/external/complete | Used by the login itself | | 302 |
+| GET /api/Auth/external-logins | Signed in | | 200 `{hasPassword,providers}` |
+| DELETE /api/Auth/external-logins/{provider} | Signed in. 409 if it is the last way to sign in | | 204 |
 
 ### Company, Branch, Employee
 

@@ -76,6 +76,10 @@ INSERT INTO payments (OrderId, Amount, PaymentMethod, Status) VALUES (1, 300, 'C
                 payments.Select(p => p.PaymentMethod));
             Assert.All(payments, p => Assert.Null(p.PaidAt));
 
+            // Passwords are now optional, but the old ones stay
+            Assert.Equal("x", (await _db.ApplicationUsers.SingleAsync()).PasswordHash);
+            Assert.Empty(await _db.ExternalLogins.ToListAsync());
+
             Assert.False(_db.Database.HasPendingModelChanges());
         }
 

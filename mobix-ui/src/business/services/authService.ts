@@ -1,6 +1,6 @@
 import { ApiError, onSessionExpired } from "@/data/http";
 import { authRepository } from "@/data/repositories/authRepository";
-import type { RegisterInput, User } from "../models";
+import type { RegisterInput, SocialProvider, User } from "../models";
 import { RuleError } from "../rules";
 
 export const authService = {
@@ -32,6 +32,17 @@ export const authService = {
     if (next !== repeat) throw new RuleError("The new passwords don't match.");
     await authRepository.changePassword(current, next);
   },
+
+  async setPassword(next: string, repeat: string) {
+    if (next !== repeat) throw new RuleError("The new passwords don't match.");
+    await authRepository.setPassword(next);
+  },
+
+  socialLoginAvailable: authRepository.socialLoginAvailable,
+  socialLoginUrl: (provider: SocialProvider, next: string | null) => authRepository.socialLoginUrl(provider, next ? { next } : {}),
+  socialLinkUrl: (provider: SocialProvider) => authRepository.socialLoginUrl(provider, { link: "true" }),
+  signInMethods: () => authRepository.signInMethods(),
+  unlink: (provider: SocialProvider) => authRepository.unlink(provider),
 
   /** Only same-site paths are allowed as a redirect after login. */
   safeRedirect(next: string | null, user: User) {

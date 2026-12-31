@@ -15,6 +15,7 @@ namespace Tier_X_App.BLL
             services.AddScoped<ICompanyService, CompanyService>();
             services.AddScoped<IBranchService, BranchService>();
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IExternalLoginService, ExternalLoginService>();
             services.AddScoped<IApplicationUserService, ApplicationUserService>();
             services.AddScoped<IEmployeeService, EmployeeService>();
             services.AddScoped<IBrandService, BrandService>();

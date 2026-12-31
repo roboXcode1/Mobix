@@ -39,7 +39,6 @@ namespace Tier_X_App.DAL.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Phone")
@@ -255,6 +254,42 @@ namespace Tier_X_App.DAL.Migrations
                         .IsUnique();
 
                     b.ToTable("employees");
+                });
+
+            modelBuilder.Entity("Tier_X_App.DAL.Model.ExternalLogin", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ProviderUserId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Provider", "ProviderUserId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Provider")
+                        .IsUnique();
+
+                    b.ToTable("external_logins");
                 });
 
             modelBuilder.Entity("Tier_X_App.DAL.Model.Order", b =>
@@ -610,6 +645,17 @@ namespace Tier_X_App.DAL.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Tier_X_App.DAL.Model.ExternalLogin", b =>
+                {
+                    b.HasOne("Tier_X_App.DAL.Model.ApplicationUser", "User")
+                        .WithMany("ExternalLogins")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Tier_X_App.DAL.Model.Order", b =>
                 {
                     b.HasOne("Tier_X_App.DAL.Model.Branch", "Branch")
@@ -744,6 +790,8 @@ namespace Tier_X_App.DAL.Migrations
                     b.Navigation("Carts");
 
                     b.Navigation("Employee");
+
+                    b.Navigation("ExternalLogins");
 
                     b.Navigation("Orders");
                 });

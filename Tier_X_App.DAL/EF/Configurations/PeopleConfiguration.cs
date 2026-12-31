@@ -13,6 +13,21 @@ namespace Tier_X_App.DAL.EF.Configurations
         }
     }
 
+    public class ExternalLoginConfiguration : IEntityTypeConfiguration<ExternalLogin>
+    {
+        public void Configure(EntityTypeBuilder<ExternalLogin> builder)
+        {
+            builder.HasIndex(l => new { l.Provider, l.ProviderUserId }).IsUnique();
+            // One account of each provider per user
+            builder.HasIndex(l => new { l.UserId, l.Provider }).IsUnique();
+
+            builder.HasOne(l => l.User)
+                .WithMany(u => u.ExternalLogins)
+                .HasForeignKey(l => l.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        }
+    }
+
     public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
     {
         public void Configure(EntityTypeBuilder<Employee> builder)

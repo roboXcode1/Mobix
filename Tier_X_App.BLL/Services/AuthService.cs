@@ -67,9 +67,27 @@ namespace Tier_X_App.BLL.Services
 
             var user = await _userRepo.GetUserById(userId) ?? throw new NotFoundException("User not found");
 
+            if (user.PasswordHash == null)
+                throw new BadRequestException("Your account has no password yet. Set one first");
+
             // 400, not 401: the session is still valid
             if (!VerifyPassword(dto.CurrentPassword, user.PasswordHash))
                 throw new BadRequestException("Current password is incorrect");
+
+            user.PasswordHash = HashPassword(dto.NewPassword);
+            await _userRepo.UpdateUser(user);
+        }
+
+        public async Task SetPassword(string userId, SetPasswordDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.NewPassword) || dto.NewPassword.Length < 6)
+                throw new BadRequestException("New password must be at least 6 characters long");
+
+            var user = await _userRepo.GetUserById(userId) ?? throw new NotFoundException("User not found");
+
+            // Otherwise this would be a way around the current password check
+            if (user.PasswordHash != null)
+                throw new ConflictException("Your account already has a password. Change it instead");
 
             user.PasswordHash = HashPassword(dto.NewPassword);
             await _userRepo.UpdateUser(user);
@@ -82,8 +100,12 @@ namespace Tier_X_App.BLL.Services
             return $"{Convert.ToBase64String(salt)}:{Convert.ToBase64String(hash)}";
         }
 
-        public bool VerifyPassword(string password, string storedHash)
+        public bool VerifyPassword(string password, string? storedHash)
         {
+            // The user only signs in with Google or GitHub
+            if (string.IsNullOrEmpty(storedHash))
+                return false;
+
             var parts = storedHash.Split(':');
             if (parts.Length != 2)
                 return false;

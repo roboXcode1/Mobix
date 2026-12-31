@@ -229,6 +229,30 @@ Open **http://localhost:3000**. On an empty database, go to **/setup** to add yo
 | UI setting | Purpose | Default |
 |---|---|---|
 | `API_URL` | Address of the API | `http://localhost:5274` |
+| `NEXT_PUBLIC_SOCIAL_LOGIN_URL` | Address that starts Google and GitHub logins. Empty hides the buttons | `API_URL` on localhost, otherwise empty |
+
+### 6. Google and GitHub login (optional)
+
+Without keys the API still starts, and the buttons say the login isn't set up. Create the apps with these callback addresses:
+
+| Provider | Where | Callback address |
+|---|---|---|
+| Google | [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → OAuth client ID → Web application | `http://localhost:5274/signin-google` |
+| GitHub | [Developer settings](https://github.com/settings/developers) → New OAuth App | `http://localhost:5274/signin-github` |
+
+Save the keys outside the repository, then restart the API:
+
+```bash
+dotnet user-secrets set "Authentication:Google:ClientId" "<client id>" --project Mobix.csproj
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<client secret>" --project Mobix.csproj
+dotnet user-secrets set "Authentication:GitHub:ClientId" "<client id>" --project Mobix.csproj
+dotnet user-secrets set "Authentication:GitHub:ClientSecret" "<client secret>" --project Mobix.csproj
+```
+
+`Frontend:Url` is where the API sends people afterwards (default `http://localhost:3000`).
+
+> [!NOTE]
+> The login opens the API directly, so the UI and API must share a host name, as they do on localhost. It does not work yet when they are on different domains.
 
 ---
 
@@ -236,7 +260,7 @@ Open **http://localhost:3000**. On an empty database, go to **/setup** to add yo
 
 | Resource | What it covers |
 |---|---|
-| `/api/Auth` | Register, login, logout, profile, password |
+| `/api/Auth` | Register, login, logout, profile, password, Google and GitHub login |
 | `/api/Company`, `/api/Branch`, `/api/Employee` | Organisation and staff |
 | `/api/Brand`, `/api/Category` | Catalogue groups and search |
 | `/api/Product`, `/api/ProductVariant` | Products, versions and prices |

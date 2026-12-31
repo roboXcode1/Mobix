@@ -1,11 +1,13 @@
 "use client";
-import { KeyRound, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
+import { Suspense } from "react";
 import { LIMITS } from "@/business/rules";
 import { authService } from "@/business/services/authService";
 import { Form } from "@/components/form";
 import { Gate } from "@/components/gate";
 import { useSession } from "@/components/session";
 import { Card, CardTitle } from "@/components/ui";
+import { SignIn } from "./signInMethods";
 
 function Account() {
   const { user, refreshUser } = useSession();
@@ -24,18 +26,11 @@ function Account() {
             { name: "phone", label: "Phone", type: "tel", value: user.phone, maxLength: LIMITS.phone, optional: true, autoComplete: "tel" },
           ]} onSubmit={async (v) => { await authService.updateProfile(v.text("name"), v.optional("phone")); await refreshUser(); }} />
         </Card>
-        <Card>
-          <CardTitle icon={KeyRound}>Password</CardTitle>
-          <Form submit="Change password" success="Password changed" resetOnDone fields={[
-            { name: "currentPassword", label: "Current password", type: "password", autoComplete: "current-password" },
-            { name: "newPassword", label: "New password", type: "password", minLength: 6, hint: "At least 6 characters.", autoComplete: "new-password" },
-            { name: "repeatPassword", label: "Repeat new password", type: "password", minLength: 6, autoComplete: "new-password" },
-          ]} onSubmit={(v) => authService.changePassword(v.text("currentPassword"), v.text("newPassword"), v.text("repeatPassword"))} />
-        </Card>
+        <SignIn />
       </div>
     </>
   );
 }
 export default function AccountPage() {
-  return <Gate allow="any"><Account /></Gate>;
+  return <Suspense><Gate allow="any"><Account /></Gate></Suspense>;
 }

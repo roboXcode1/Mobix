@@ -6,6 +6,7 @@ import { authService } from "@/business/services/authService";
 import { AuthShell } from "@/components/authShell";
 import { Form } from "@/components/form";
 import { useSession } from "@/components/session";
+import { SocialLogin } from "@/components/socialLogin";
 import { SectionHeader } from "@/components/ui";
 
 export function RegisterView() {
@@ -25,6 +26,7 @@ export function RegisterView() {
           setUser(user);
           router.replace(authService.safeRedirect(next, user));
         }} />
+      <SocialLogin next={next} />
       <p className="mt-6 text-center text-sm">Already have an account? <Link className="font-semibold text-brand hover:underline" href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>Log in</Link></p>
     </AuthShell>
   );

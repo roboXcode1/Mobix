@@ -19,8 +19,8 @@ namespace Tier_X_App.DAL.Model
         [MaxLength(100)]
         public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Password is required")]
-        public string PasswordHash { get; set; } = string.Empty;
+        // Null for a user who only signs in with Google or GitHub
+        public string? PasswordHash { get; set; }
 
         public UserRole Role { get; set; } = UserRole.Customer;
 
@@ -30,5 +30,6 @@ namespace Tier_X_App.DAL.Model
         public Employee? Employee { get; set; }
         public ICollection<Order> Orders { get; set; } = new List<Order>();
         public ICollection<Cart> Carts { get; set; } = new List<Cart>();
+        public ICollection<ExternalLogin> ExternalLogins { get; set; } = new List<ExternalLogin>();
     }
 }
