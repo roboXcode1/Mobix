@@ -48,7 +48,7 @@ Login still uses a session cookie (`SameSite=Lax`). A frontend on a different *s
 
 ## Endpoints
 
-Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Branch Manager). Errors are `{ "message": "..." }`; request validation errors keep ASP.NET's `{ "errors": { } }` shape.
+Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Branch Manager). An employee with any designation other than "Branch Manager" is a Sales Employee; employees only reach their own branch. Errors are `{ "message": "..." }`; request validation errors keep ASP.NET's `{ "errors": { } }` shape.
 
 ### Auth
 
@@ -83,8 +83,8 @@ Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Bran
 | Method and path | Access | Body | Success |
 |---|---|---|---|
 | GET /api/Brand, /api/Brand/{id}, /api/Brand/search?keyword= | Public | | 200 |
-| POST /api/Brand | Employee | `{"name":"Samsung"}` | 201 |
-| PATCH, DELETE /api/Brand/{id} | Employee | `{"name":"Samsung"}` | 204 |
+| POST /api/Brand | Manager | `{"name":"Samsung"}` | 201 |
+| PATCH, DELETE /api/Brand/{id} | Manager | `{"name":"Samsung"}` | 204 |
 
 `/api/Category` has the same five operations.
 
@@ -92,13 +92,15 @@ Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Bran
 
 | Method and path | Access | Success |
 |---|---|---|
-| GET /api/Product, /api/Product/{id} | Public | 200 |
-| GET /api/Product/search?keyword=&brandId=&categoryId= | Public | 200 |
-| POST /api/Product | Employee | 201 |
-| PATCH, DELETE /api/Product/{id} | Employee | 204 |
-| GET /api/ProductVariant?productId=, /api/ProductVariant/{id} | Public | 200 |
-| POST /api/ProductVariant | Employee | 201 |
-| PATCH, DELETE /api/ProductVariant/{id} | Employee | 204 |
+| GET /api/Product, /api/Product/{id} | Public (`?includeInactive=true` for employees) | 200 |
+| GET /api/Product/search?keyword=&brandId=&categoryId= | Public, keyword up to 200 characters | 200 |
+| POST /api/Product | Manager | 201 |
+| PATCH, DELETE /api/Product/{id} | Manager | 204 |
+| PATCH /api/Product/{id}/active | Manager, `{"isActive":false}` | 204 |
+| POST /api/Product/image | Manager, multipart field `file` | 201 `{imageUrl}` |
+| GET /api/ProductVariant?productId=, /api/ProductVariant/{id} | Public (inactive products for employees only) | 200 |
+| POST /api/ProductVariant | Manager | 201 |
+| PATCH, DELETE /api/ProductVariant/{id} | Manager | 204 |
 
 ```jsonc
 // POST /api/Product  (at least one variant)
@@ -126,9 +128,9 @@ Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Bran
 | Method and path | Access | Body | Success |
 |---|---|---|---|
 | GET /api/Stock, /api/Stock/low-stock?threshold=5 | Employee (own branch) | | 200 |
-| GET /api/Stock/product/{productId} | Public | | 200 |
-| POST /api/Stock (adds to the branch's quantity) | Employee | `{"productVariantId":1,"quantity":10}` | 200 |
-| PATCH /api/Stock/{id} (sets the quantity) | Employee | `{"quantity":8}` | 204 |
+| GET /api/Stock/product/{productId} | Public (inactive products for employees only) | | 200 |
+| POST /api/Stock (adds to the branch's quantity) | Manager | `{"productVariantId":1,"quantity":10}` | 200 |
+| PATCH /api/Stock/{id} (sets the quantity) | Manager | `{"quantity":8}` | 204 |
 
 ### Cart
 
@@ -144,30 +146,61 @@ Access: **Public**, **Signed in**, **Customer**, **Employee**, **Manager** (Bran
 | Method and path | Access | Body | Success |
 |---|---|---|---|
 | POST /api/Order/checkout | Customer | `{"branchId":1,"shippingAddress":"12 Lake Road"}` | 201 |
-| POST /api/Order/in-store | Employee | `{"items":[{"productVariantId":1,"quantity":1}]}` (optional: `branchId`, `customerId`, `shippingAddress`) | 201 |
+| POST /api/Order/in-store | Employee | `{"items":[{"productVariantId":1,"quantity":1}]}` (optional: `customerName`, `customerPhone`, `paymentMethod`, `transactionId`, `expectedTotal`, `branchId`, `customerId`, `shippingAddress`) | 201 |
 | GET /api/Order/my-orders | Customer | | 200 |
 | GET /api/Order/branch-orders | Employee | | 200 |
+| GET /api/Order/my-sales?period=today | Employee (own in-store sales; `today`, `7days` or `30days`) | | 200 `{orderCount,totalSales,orders}` |
 | GET /api/Order/{id} | Owner or branch staff | | 200 |
-| PATCH /api/Order/{id}/status | Employee | `{"status":"Confirmed"}` | 204 |
+| PATCH /api/Order/{id}/status | Employee (Rejected and Cancelled: Manager) | `{"status":"Confirmed"}` | 204 |
 | PATCH /api/Order/{id}/cancel | Customer (Pending only) | | 204 |
 
-Statuses: Pending → Confirmed, Rejected or Cancelled; Confirmed → Processing or Cancelled; Processing → Shipped; Shipped → Delivered. In-store sales are created as Delivered.
+Statuses: Pending → Confirmed, Rejected or Cancelled; Confirmed → Processing or Cancelled; Processing → Shipped; Shipped → Delivered. In-store sales are created as Delivered. With `paymentMethod`, the paid payment is saved in the same transaction. With `expectedTotal`, the sale is refused (409) if prices have changed.
 
 ### Payment
 
 | Method and path | Access | Body | Success |
 |---|---|---|---|
-| POST /api/Payment | Owner or branch staff | `{"orderId":5,"paymentMethod":"Card","transactionId":"TX-1","amount":500}` | 201 |
+| POST /api/Payment | Owner or Manager | `{"orderId":5,"paymentMethod":"Card","transactionId":"TX-1","amount":500}` | 201 |
 | GET /api/Payment/my-payments | Customer | | 200 |
 | GET /api/Payment/branch-payments | Employee | | 200 |
 | GET /api/Payment/order/{orderId} | Owner or branch staff | | 200 |
-| PATCH /api/Payment/{id}/status | Employee | `{"status":"Paid"}` | 204 |
+| PATCH /api/Payment/{id}/status | Employee (Paid only), Manager | `{"status":"Paid"}` | 204 |
 
-Methods: `Cash`, `Card`, `MobileBanking`, `BankTransfer`. All but `Cash` need `transactionId`. `amount` is optional and defaults to the unpaid rest. A new payment is Pending until staff mark it Paid.
+Methods: `Cash`, `Card`, `MobileBanking`, `BankTransfer`. All but `Cash` need `transactionId`. `amount` is optional and defaults to the unpaid rest. A new payment is Pending until staff mark it Paid. A delivered order whose payment was refunded cannot be paid again.
+
+### Refund request
+
+| Method and path | Access | Body | Success |
+|---|---|---|---|
+| GET /api/RefundRequest?status= | Employee | | 200 |
+| POST /api/RefundRequest | Employee | `{"paymentId":5,"reason":"Faulty screen"}` | 201 |
+| PATCH /api/RefundRequest/{id}/approve | Manager | `{"note":null}` | 200 |
+| PATCH /api/RefundRequest/{id}/reject | Manager | `{"note":"No fault found"}` | 200 |
+
+Ids in addresses must be whole numbers. Anything else, such as `/api/Order/abc`, returns 404.
+
+`totalSales`, `mySalesToday`, `totalBranchSales` and `deliveredSales` leave out refunded payments. `customerPhone` on an order is the online customer's number, or the one given at the counter.
+
+A payment must be Paid and can have one Pending request. Approving marks the payment Refunded in the same transaction; a direct refund approves its pending request.
 
 ### Dashboard
 
-`GET /api/Dashboard/customer` (Customer), `/employee` (Employee), `/branch-manager` (Manager): 200.
+`GET /api/Dashboard/customer` (Customer), `/sales` (Employee), `/employee` (Manager), `/branch-manager` (Manager): 200.
+
+### Report
+
+| Method and path | Access | Success |
+|---|---|---|
+| GET /api/Report?period=monthly&year=2026&month=12 | Manager (own branch only) | 200 |
+| GET /api/Report?period=annual&year=2026 | Manager (own branch only) | 200 |
+
+Read-only. A wrong or future period returns 400. Days, months and years follow Asia/Dhaka time.
+
+- `netSales` is the sum of payments that are Paid. `refunds` is shown apart and is not taken off again.
+- Payments count on their paid date. The ones without a date count on their order's date; `paymentsWithoutDate` says how many.
+- `paidOrders`, `unitsSold`, `topProducts` and `categories` use orders whose Paid payments cover the total, at the prices saved on the order.
+- `orders`, `cancelledOrders` and `orderStatuses` go by order date.
+- `changes` are percentages against the previous period, or `null` when that period has nothing to compare with.
 
 `GET /WeatherForecast` is the unchanged .NET sample.
 

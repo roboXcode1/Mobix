@@ -23,8 +23,8 @@ One system for online shopping, counter sales, branch stock and staff.
 A phone showroom has to answer simple questions all day. *Is the blue 256 GB model in stock? Which branch has it? Who sold it? Has it been paid for?* Mobix keeps those answers in one place.
 
 - **Customers** browse phones, pick a colour and storage size, and order from a branch.
-- **Sales staff** manage the catalogue and stock, process online orders and sell over the counter.
-- **Branch managers** also manage employees, branches and company details.
+- **Sales staff** sell over the counter, process online orders, confirm payments and request refunds for their own branch.
+- **Branch managers** also approve refunds and manage the catalogue, stock, employees, branches and company details.
 
 ### What makes it different from a basic shop demo
 
@@ -33,6 +33,7 @@ A phone showroom has to answer simple questions all day. *Is the blue 256 GB mod
 | One phone comes in many versions | Each **variant** (SKU, colour, RAM, storage) has its own price and stock |
 | Two people buy the last unit | Stock is taken **when the order is placed**, inside a database transaction |
 | An order is cancelled or rejected | Its stock goes back exactly once |
+| A product is no longer sold | **Deactivating** it hides it from the shop and keeps its history |
 | A browser can send any price | Prices and totals are **always calculated on the server** |
 | Staff leave or change roles | Access is checked against the database on **every request** |
 
@@ -57,26 +58,42 @@ A phone showroom has to answer simple questions all day. *Is the blue 256 GB mod
 <td width="33%" valign="top">
 
 ### 🧾 Sales staff
-- Products and variants
-- Brands and categories
-- Branch stock and low-stock list
+- In-store sales with printable receipts
 - Online order processing
-- In-store sales
-- Payment confirmation
-- Branch dashboard
+- Payment confirmation and refund requests
+- View products, branch stock and low-stock list
+- Own sales and overview
 
 </td>
 <td width="33%" valign="top">
 
 ### 🏢 Branch manager
 - Everything sales staff can do
+- Products, variants, brands and categories
+- Stock levels
+- Order cancellation and refund approval
 - Employee accounts and designations
 - Companies and branches
 - Manager dashboard
+- Monthly and annual reports with charts, CSV export and printing
 
 </td>
 </tr>
 </table>
+
+### Who can do what
+
+| Action | Customer | Sales staff | Branch manager |
+|---|:---:|:---:|:---:|
+| Order online, cancel own pending order | ✅ | | |
+| Record an in-store sale | | ✅ | ✅ |
+| Move an order forward, mark a payment paid | | ✅ | ✅ |
+| Request a refund | | ✅ | ✅ |
+| Approve refunds, reject or cancel orders | | | ✅ |
+| Change products, stock, employees and branches | | | ✅ |
+| See branch reports | | | ✅ |
+
+The API enforces these rules; the UI only hides what a role cannot use. Staff see orders, payments and stock for their own branch only.
 
 ---
 
@@ -116,6 +133,13 @@ stateDiagram-v2
 
 Customers can cancel only their own **pending** orders. A paid order has to be cancelled and refunded by the branch.
 
+### Refunds and reports
+
+- Sales staff send a **refund request** with a reason. A manager approves it, or rejects it with a note. Managers can also refund directly.
+- A refunded payment no longer counts as sales.
+- Once an order is delivered, a refunded amount cannot be paid again. Cash on delivery still works.
+- Reports count a payment on the day it was paid, in Asia/Dhaka time.
+
 ### Data model
 
 ```mermaid
@@ -135,6 +159,7 @@ erDiagram
     Order ||--|{ OrderItem : contains
     ProductVariant ||--o{ OrderItem : "sold as"
     Order ||--o{ Payment : "paid by"
+    Payment ||--o{ RefundRequest : "refunded through"
 ```
 
 ---
@@ -143,7 +168,7 @@ erDiagram
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Framer Motion, Lucide, React Toastify |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4, Framer Motion, Recharts, Lucide, React Toastify |
 | Backend | ASP.NET Core (.NET 10), AutoMapper, session authentication |
 | Data | Entity Framework Core 10, SQL Server 2017 or newer |
 | Testing | xUnit, SQL Server LocalDB, Postman |
@@ -217,7 +242,9 @@ Open **http://localhost:3000**. On an empty database, go to **/setup** to add yo
 | `/api/Product`, `/api/ProductVariant` | Products, versions and prices |
 | `/api/Stock` | Stock by branch and low-stock list |
 | `/api/Cart`, `/api/Order`, `/api/Payment` | Shopping, in-store sales and payments |
-| `/api/Dashboard` | Customer, employee and manager summaries |
+| `/api/RefundRequest` | Refund requests and their approval |
+| `/api/Dashboard` | Customer, sales employee and manager summaries |
+| `/api/Report` | Monthly and annual branch reports for managers |
 
 Errors are returned as `{ "message": "..." }`. Every endpoint, its access level and request body is listed in **[API_CHANGES.md](API_CHANGES.md)**.
 
