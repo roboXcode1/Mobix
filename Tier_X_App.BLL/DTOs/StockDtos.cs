@@ -14,6 +14,7 @@ namespace Tier_X_App.BLL.DTOs
         public string? RAM { get; set; }
         public string? Storage { get; set; }
         public decimal Price { get; set; }
+        public bool IsActive { get; set; }
         public int BranchId { get; set; }
         public string? BranchName { get; set; }
         public int Quantity { get; set; }

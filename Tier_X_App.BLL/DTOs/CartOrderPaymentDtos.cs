@@ -76,6 +76,21 @@ namespace Tier_X_App.BLL.DTOs
         [MaxLength(300, ErrorMessage = "ShippingAddress cannot be longer than 300 characters")]
         public string? ShippingAddress { get; set; }
 
+        [MaxLength(100, ErrorMessage = "CustomerName cannot be longer than 100 characters")]
+        public string? CustomerName { get; set; }
+
+        [MaxLength(30, ErrorMessage = "CustomerPhone cannot be longer than 30 characters")]
+        public string? CustomerPhone { get; set; }
+
+        // When given, the full payment is saved together with the sale
+        public string? PaymentMethod { get; set; }
+
+        [MaxLength(100, ErrorMessage = "TransactionId cannot be longer than 100 characters")]
+        public string? TransactionId { get; set; }
+
+        // The total the employee agreed with the customer. The sale is refused if prices have changed since.
+        public decimal? ExpectedTotal { get; set; }
+
         [Required]
         [MinLength(1, ErrorMessage = "An order needs at least one item")]
         public List<CreateOrderLineDto> Items { get; set; } = new();
@@ -113,16 +128,28 @@ namespace Tier_X_App.BLL.DTOs
         public int Id { get; set; }
         public string? CustomerId { get; set; }
         public string? CustomerName { get; set; }
+        public string? CustomerPhone { get; set; }
         public int BranchId { get; set; }
         public string? BranchName { get; set; }
         public int? EmployeeId { get; set; }
         public string? EmployeeName { get; set; }
+        // The employee's name, "Online" or "Not recorded"
+        public string SoldBy { get; set; } = string.Empty;
         public DateTime OrderDate { get; set; }
         public decimal TotalAmount { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? ShippingAddress { get; set; }
         public List<OrderItemDto> OrderItems { get; set; } = new();
         public List<PaymentDto> Payments { get; set; } = new();
+    }
+
+    // One employee's in-store sales in a period
+    public class MySalesDto
+    {
+        public int OrderCount { get; set; }
+        // Without refunded payments
+        public decimal TotalSales { get; set; }
+        public List<OrderDto> Orders { get; set; } = new();
     }
 
     public class UpdateOrderStatusDto

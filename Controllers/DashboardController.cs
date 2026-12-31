@@ -23,10 +23,16 @@ namespace Mobix.Controllers
         public async Task<IActionResult> GetCustomerDashboard() =>
             Ok(await _dashboardService.GetCustomerDashboard(HttpContext.CurrentUser().Id));
 
+        // Includes the branch's total sales
         [HttpGet("employee")]
-        [RoleAuthorizer("Employee")]
+        [BranchManagerAuthorizer]
         public async Task<IActionResult> GetEmployeeDashboard() =>
             Ok(await _dashboardService.GetEmployeeDashboard(HttpContext.CurrentBranchId()));
+
+        [HttpGet("sales")]
+        [RoleAuthorizer("Employee")]
+        public async Task<IActionResult> GetSalesDashboard() =>
+            Ok(await _dashboardService.GetSalesDashboard(HttpContext.CurrentUser()));
 
         [HttpGet("branch-manager")]
         [BranchManagerAuthorizer]

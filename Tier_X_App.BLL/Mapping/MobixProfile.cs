@@ -57,6 +57,7 @@ namespace Tier_X_App.BLL.Mapping
                 .ForMember(d => d.RAM, o => o.MapFrom(s => s.ProductVariant!.RAM))
                 .ForMember(d => d.Storage, o => o.MapFrom(s => s.ProductVariant!.Storage))
                 .ForMember(d => d.Price, o => o.MapFrom(s => s.ProductVariant!.Price))
+                .ForMember(d => d.IsActive, o => o.MapFrom(s => s.ProductVariant!.Product!.IsActive))
                 .ForMember(d => d.BranchName, o => o.MapFrom(s => s.Branch != null ? s.Branch.Name : null));
 
             // Cart: shows the current price of each variant
@@ -89,9 +90,25 @@ namespace Tier_X_App.BLL.Mapping
             CreateMap<Payment, PaymentDto>();
 
             CreateMap<Order, OrderDto>()
-                .ForMember(d => d.CustomerName, o => o.MapFrom(s => s.Customer != null ? s.Customer.Name : null))
+                .ForMember(d => d.CustomerName, o => o.MapFrom(s => s.Customer != null ? s.Customer.Name : s.WalkInName))
+                .ForMember(d => d.CustomerPhone, o => o.MapFrom(s => s.Customer != null ? s.Customer.Phone : s.WalkInPhone))
                 .ForMember(d => d.BranchName, o => o.MapFrom(s => s.Branch != null ? s.Branch.Name : null))
-                .ForMember(d => d.EmployeeName, o => o.MapFrom(s => s.Employee != null && s.Employee.User != null ? s.Employee.User.Name : null));
+                .ForMember(d => d.EmployeeName, o => o.MapFrom(s => s.Employee != null && s.Employee.User != null ? s.Employee.User.Name : null))
+                .ForMember(d => d.SoldBy, o => o.MapFrom(s => SoldBy(s)));
+
+            CreateMap<RefundRequest, RefundRequestDto>()
+                .ForMember(d => d.OrderId, o => o.MapFrom(s => s.Payment!.OrderId))
+                .ForMember(d => d.Amount, o => o.MapFrom(s => s.Payment!.Amount))
+                .ForMember(d => d.PaymentMethod, o => o.MapFrom(s => s.Payment!.PaymentMethod))
+                .ForMember(d => d.RequestedByName, o => o.MapFrom(s => s.RequestedByEmployee != null && s.RequestedByEmployee.User != null ? s.RequestedByEmployee.User.Name : null))
+                .ForMember(d => d.ReviewedByName, o => o.MapFrom(s => s.ReviewedByEmployee != null && s.ReviewedByEmployee.User != null ? s.ReviewedByEmployee.User.Name : null));
         }
+
+        // Checkout always saves an account and an address. An order without both was made in store,
+        // before sellers were recorded or by someone who has since been removed.
+        private static string SoldBy(Order order) =>
+            order.EmployeeId != null ? order.Employee?.User?.Name ?? "Not recorded"
+            : order.CustomerId != null && order.ShippingAddress != null ? "Online"
+            : "Not recorded";
     }
 }

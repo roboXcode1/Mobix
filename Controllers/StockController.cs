@@ -30,19 +30,19 @@ namespace Mobix.Controllers
             Ok(await _stockService.GetLowStocksByBranchId(HttpContext.CurrentBranchId(), threshold));
 
         // Customers and employees can view product availability across branches
-        [HttpGet("product/{productId}")]
+        [HttpGet("product/{productId:int}")]
         public async Task<IActionResult> GetStockByProduct(int productId) =>
-            Ok(await _stockService.GetStocksByProductId(productId));
+            Ok(await _stockService.GetStocksByProductId(productId, await HttpContext.IsEmployee()));
 
-        // Employee adds or creates stock for their assigned branch
+        // Branch Manager adds or creates stock for their assigned branch
         [HttpPost]
-        [RoleAuthorizer("Employee")]
+        [BranchManagerAuthorizer]
         public async Task<IActionResult> AddStock([FromBody] AddStockDto dto) =>
             Ok(await _stockService.AddOrCreateStock(HttpContext.CurrentBranchId(), dto));
 
-        // Employee sets the quantity for their assigned branch
-        [HttpPatch("{id}")]
-        [RoleAuthorizer("Employee")]
+        // Branch Manager sets the quantity for their assigned branch
+        [HttpPatch("{id:int}")]
+        [BranchManagerAuthorizer]
         public async Task<IActionResult> UpdateStockQuantity(int id, [FromBody] UpdateStockQuantityDto dto)
         {
             await _stockService.UpdateStockQuantity(id, HttpContext.CurrentBranchId(), dto);

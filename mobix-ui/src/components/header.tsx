@@ -1,33 +1,21 @@
 "use client";
-import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, LayoutDashboard, LogOut, Menu, Package, Search, ShoppingCart, UserRound, X, type LucideIcon } from "lucide-react";
+import { ChevronDown, Menu, Search, ShoppingCart, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
-import type { NamedItem, User } from "@/business/models";
-import { authService } from "@/business/services/authService";
+import { Suspense, useState } from "react";
+import type { NamedItem } from "@/business/models";
+import { AccountItems, AccountMenu, CartCount, Dropdown, itemClass } from "./accountMenu";
 import { Logo } from "./brand";
 import { useCatalog } from "./catalogMenu";
-import { useAction } from "./hooks";
 import { useSession } from "./session";
-import { Button, Input, LinkButton, Sheet, Skeleton, SkeletonGroup } from "./ui";
+import { Button, Input, LinkButton, Sheet, Skeleton, SkeletonGroup, SkipLink } from "./ui";
 
-const drop = { initial: { opacity: 0, y: -6 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -6 }, transition: { duration: 0.15 } };
 const linkClass = "inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-sm font-medium whitespace-nowrap transition-colors hover:text-brand aria-[current]:text-brand xl:px-3";
-const itemClass = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-tint hover:text-brand aria-[current]:bg-tint aria-[current]:text-brand";
 
 const LISTS = [
   { title: "Categories", key: "categories", param: "categoryId" },
   { title: "Brands", key: "brands", param: "brandId" },
 ] as const;
-
-/** The pages an account can open, by role. */
-function accountLinks(user: User): [string, string, LucideIcon][] {
-  return [
-    ...(user.role === "Customer" ? [["/orders", "Your orders", Package], ["/cart", "Cart", ShoppingCart]] : [["/staff", "Staff area", LayoutDashboard]]) as [string, string, LucideIcon][],
-    ["/account", "Your account", UserRound],
-  ];
-}
 
 /** Opens the products page with these words. On that page it keeps the chosen filters. */
 function SearchBox({ className = "", autoFocus, onDone }: { className?: string; autoFocus?: boolean; onDone?: () => void }) {
@@ -52,49 +40,6 @@ function SearchBox({ className = "", autoFocus, onDone }: { className?: string; 
   );
 }
 
-/** A button that opens a panel. Arrow keys move through the panel, Esc closes it and returns to the button. */
-function Dropdown({ button, label, buttonClass, panelClass, children }: {
-  button: React.ReactNode; label?: string; buttonClass: string; panelClass: string; children: (close: () => void) => React.ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const close = () => setOpen(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: Event) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("focusin", outside); };
-  }, [open]);
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape" && open) { close(); trigger.current?.focus(); }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const step = e.key === "ArrowDown" ? 1 : -1;
-    const move = () => {
-      const items = [...(root.current?.querySelectorAll<HTMLElement>("[data-panel] a, [data-panel] button") ?? [])];
-      const at = items.indexOf(document.activeElement as HTMLElement);
-      items.at(at < 0 ? (step > 0 ? 0 : -1) : (at + step) % items.length)?.focus();
-    };
-    if (open) move();
-    else { setOpen(true); requestAnimationFrame(move); }
-  };
-
-  return (
-    <div ref={root} className="relative" onKeyDown={onKeyDown}>
-      <button ref={trigger} type="button" aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)} className={buttonClass}>
-        {button}<ChevronDown className={`size-4 text-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-      </button>
-      <AnimatePresence>
-        {open && <motion.div {...drop} data-panel className={`absolute top-full mt-2 rounded-2xl border border-line bg-surface p-2 shadow-lift ${panelClass}`}>{children(close)}</motion.div>}
-      </AnimatePresence>
-    </div>
-  );
-}
-
 function CatalogLinks({ list, onPick }: { list: (typeof LISTS)[number]; onPick: () => void }) {
   const catalog = useCatalog();
   if (catalog.error)
@@ -109,15 +54,9 @@ function CatalogLinks({ list, onPick }: { list: (typeof LISTS)[number]; onPick: 
   );
 }
 
-function CartCount({ count }: { count: number }) {
-  return count > 0 ? <span className="rounded-full bg-brand px-1.5 py-0.5 text-xs leading-none font-bold text-white tabular-nums">{count}</span> : null;
-}
-
 export function Header() {
-  const { user, loading, cartCount, setUser } = useSession();
+  const { user, loading, cartCount } = useSession();
   const path = usePathname();
-  const router = useRouter();
-  const { busy, run } = useAction();
   // Each belongs to the page it was opened on, so navigating closes it.
   const [panel, setPanel] = useState<{ name: "menu" | "search"; path: string } | null>(null);
   const open = panel?.path === path ? panel.name : null;
@@ -125,21 +64,10 @@ export function Header() {
 
   const current = (href: string) => ((href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`)) ? "page" as const : undefined);
 
-  const account = (onPick: () => void) => user && (
-    <>
-      {accountLinks(user).map(([href, label, Icon]) => (
-        <Link key={href} href={href} onClick={onPick} aria-current={current(href)} className={itemClass}><Icon className="size-4" aria-hidden="true" />{label}{href === "/cart" && <CartCount count={cartCount} />}</Link>
-      ))}
-      <button type="button" disabled={busy} className={`${itemClass} text-danger disabled:opacity-50`} onClick={async () => {
-        if (await run(() => authService.logout(), "You're logged out")) { onPick(); setUser(null); router.push("/"); }
-      }}><LogOut className="size-4" aria-hidden="true" />Log out</button>
-    </>
-  );
-
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface">
-      <a href="#main" className="sr-only z-50 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white focus:not-sr-only focus:absolute focus:top-2 focus:left-2">Skip to content</a>
-      <div className={`shell flex h-[60px] items-center gap-2 lg:h-[72px] ${path.startsWith("/staff") ? "shell-wide" : ""}`}>
+    <header className="print:hidden sticky top-0 z-40 border-b border-line bg-surface">
+      <SkipLink />
+      <div className="shell flex h-[60px] items-center gap-2 lg:h-[72px]">
         <Logo />
         <nav aria-label="Main" className="ml-2 hidden items-center lg:flex xl:ml-6">
           <Link href="/" aria-current={current("/")} className={linkClass}>Home</Link>
@@ -164,15 +92,7 @@ export function Header() {
           )}
           <div className="hidden min-w-[168px] shrink-0 items-center justify-end gap-1 lg:flex">
             {loading ? <Skeleton className="h-11 w-[168px] !rounded-xl" /> : user ? (
-              <Dropdown label={`Account menu for ${user.name}`} buttonClass="flex min-h-11 items-center gap-2 rounded-xl px-2 transition-colors hover:bg-tint" panelClass="right-0 w-64"
-                button={<><span className="flex size-8 items-center justify-center rounded-full bg-navy text-sm font-bold text-white uppercase" aria-hidden="true">{user.name.charAt(0)}</span><span className="hidden max-w-28 truncate text-sm font-medium xl:block">{user.name}</span></>}>
-                {(close) => (
-                  <>
-                    <div className="mb-2 border-b border-line px-3 pt-1 pb-3"><p className="truncate text-sm font-semibold">{user.name}</p><p className="truncate text-xs text-muted">{user.email}</p></div>
-                    {account(close)}
-                  </>
-                )}
-              </Dropdown>
+              <AccountMenu user={user} />
             ) : (
               <><LinkButton href="/login" variant="ghost">Log in</LinkButton><LinkButton href="/register">Sign up</LinkButton></>
             )}
@@ -195,7 +115,7 @@ export function Header() {
             ))}
             <Link href="/branches" onClick={closePanel} aria-current={current("/branches")} className={itemClass}>Branches</Link>
           </nav>
-          {user && <div className="mt-4 border-t border-line pt-4"><p className="mb-1 truncate px-3 text-sm text-muted">{user.name}</p>{account(closePanel)}</div>}
+          {user && <div className="mt-4 border-t border-line pt-4"><p className="mb-1 truncate px-3 text-sm text-muted">{user.name}</p><AccountItems user={user} onPick={closePanel} /></div>}
         </Sheet>
       )}
     </header>

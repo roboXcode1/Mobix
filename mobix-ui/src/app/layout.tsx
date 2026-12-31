@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { CatalogProvider } from "@/components/catalogMenu";
-import { Footer } from "@/components/footer";
-import { Header } from "@/components/header";
 import { MotionProvider } from "@/components/motion";
 import { SessionProvider } from "@/components/session";
-import { SiteMain } from "@/components/siteMain";
+import { SiteFrame } from "@/components/siteFrame";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";
 
@@ -26,9 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ToastProvider>
             <SessionProvider>
               <CatalogProvider>
-                <Header />
-                <SiteMain>{children}</SiteMain>
-                <Footer />
+                <SiteFrame>{children}</SiteFrame>
               </CatalogProvider>
             </SessionProvider>
           </ToastProvider>

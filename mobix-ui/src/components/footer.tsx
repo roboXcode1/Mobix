@@ -19,7 +19,7 @@ export function Footer() {
   const { user } = useSession();
   const categories = useCatalog().data?.categories.slice(0, 5) ?? [];
   return (
-    <footer className="bg-navy text-white [&_:focus-visible]:outline-white">
+    <footer className="print:hidden bg-navy text-white [&_:focus-visible]:outline-white">
       <div className="shell grid grid-cols-2 gap-x-6 gap-y-10 py-12 lg:grid-cols-[1.6fr_1fr_1fr] lg:py-16">
         <div className="col-span-2 lg:col-span-1">
           <Logo light />

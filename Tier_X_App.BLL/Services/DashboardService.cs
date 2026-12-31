@@ -66,6 +66,22 @@ namespace Tier_X_App.BLL.Services
             };
         }
 
+        public async Task<SalesDashboardDto> GetSalesDashboard(UserDto employee)
+        {
+            var branchId = employee.BranchId!.Value;
+            var mine = await _orders.GetMySales(employee, "today");
+            var orders = await _orders.GetOrdersByBranchId(branchId);
+
+            return new SalesDashboardDto
+            {
+                MySalesToday = mine.TotalSales,
+                MyOrdersToday = mine.OrderCount,
+                PendingOrderCount = Count(orders, OrderStatus.Pending),
+                LowStockProductCount = (await _stocks.GetLowStocksByBranchId(branchId)).Count,
+                RecentOrders = orders.Take(5).ToList()
+            };
+        }
+
         public async Task<BranchManagerDashboardDto> GetBranchManagerDashboard(int branchId)
         {
             var employees = await _employees.GetEmployeesByBranchId(branchId);
@@ -81,7 +97,7 @@ namespace Tier_X_App.BLL.Services
                 TotalBranchOrders = orders.Count,
                 OrderStatusBreakdown = orders.GroupBy(o => o.Status).ToDictionary(g => g.Key, g => g.Count()),
                 TotalBranchSales = Sales(orders),
-                DeliveredSales = orders.Where(o => o.Status == nameof(OrderStatus.Delivered)).Sum(o => o.TotalAmount)
+                DeliveredSales = SalesTotals.WithoutRefunds(orders.Where(o => o.Status == nameof(OrderStatus.Delivered)))
             };
         }
 
@@ -89,7 +105,6 @@ namespace Tier_X_App.BLL.Services
             orders.Count(o => o.Status == status.ToString());
 
         private static decimal Sales(List<OrderDto> orders) =>
-            orders.Where(o => o.Status != nameof(OrderStatus.Cancelled) && o.Status != nameof(OrderStatus.Rejected))
-                .Sum(o => o.TotalAmount);
+            SalesTotals.WithoutRefunds(orders.Where(o => o.Status != nameof(OrderStatus.Cancelled) && o.Status != nameof(OrderStatus.Rejected)));
     }
 }

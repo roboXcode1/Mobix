@@ -1,5 +1,7 @@
 import { http } from "../http";
-import type { Cart, Order, OrderStatus, Payment, PaymentInput, PaymentStatus, SaleItemInput } from "../types";
+import type {
+  Cart, InStoreSaleInput, MySales, Order, OrderStatus, Payment, PaymentInput, PaymentStatus, RefundRequest, SalesPeriod,
+} from "../types";
 
 export const cartRepository = {
   get: () => http.get<Cart>("/Cart"),
@@ -11,7 +13,8 @@ export const cartRepository = {
 
 export const orderRepository = {
   checkout: (branchId: number, shippingAddress: string) => http.post<Order>("/Order/checkout", { branchId, shippingAddress }),
-  inStore: (items: SaleItemInput[]) => http.post<Order>("/Order/in-store", { items }),
+  inStore: (sale: InStoreSaleInput) => http.post<Order>("/Order/in-store", sale),
+  mySales: (period: SalesPeriod) => http.get<MySales>(`/Order/my-sales?period=${period}`),
   mine: () => http.get<Order[]>("/Order/my-orders"),
   forBranch: () => http.get<Order[]>("/Order/branch-orders"),
   get: (id: number) => http.get<Order>(`/Order/${id}`),
@@ -24,4 +27,11 @@ export const paymentRepository = {
   mine: () => http.get<Payment[]>("/Payment/my-payments"),
   forBranch: () => http.get<Payment[]>("/Payment/branch-payments"),
   updateStatus: (id: number, status: PaymentStatus) => http.patch(`/Payment/${id}/status`, { status }),
+};
+
+export const refundRequestRepository = {
+  forBranch: () => http.get<RefundRequest[]>("/RefundRequest"),
+  create: (paymentId: number, reason: string) => http.post<RefundRequest>("/RefundRequest", { paymentId, reason }),
+  approve: (id: number, note: string | null) => http.patch(`/RefundRequest/${id}/approve`, { note }),
+  reject: (id: number, note: string) => http.patch(`/RefundRequest/${id}/reject`, { note }),
 };

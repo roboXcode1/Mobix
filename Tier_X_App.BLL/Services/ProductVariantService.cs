@@ -19,14 +19,18 @@ namespace Tier_X_App.BLL.Services
             _mapper = mapper;
         }
 
-        public async Task<List<ProductVariantDto>> GetVariants(int? productId)
+        public async Task<List<ProductVariantDto>> GetVariants(int? productId, bool includeInactive)
         {
-            return _mapper.Map<List<ProductVariantDto>>(await _repo.GetVariants(productId));
+            return _mapper.Map<List<ProductVariantDto>>((await _repo.GetVariants(productId)).Where(v => includeInactive || v.Product!.IsActive));
         }
 
-        public async Task<ProductVariantDto> GetVariantById(int id)
+        public async Task<ProductVariantDto> GetVariantById(int id, bool includeInactive)
         {
-            return _mapper.Map<ProductVariantDto>(await Find(id));
+            var variant = await Find(id);
+            if (!variant.Product!.IsActive && !includeInactive)
+                throw new NotFoundException("Product variant not found");
+
+            return _mapper.Map<ProductVariantDto>(variant);
         }
 
         public async Task<ProductVariantDto> CreateVariant(CreateProductVariantDto dto)
@@ -39,7 +43,7 @@ namespace Tier_X_App.BLL.Services
             await EnsureSkuFree(variant.SKU, null);
 
             await _repo.CreateVariant(variant);
-            return await GetVariantById(variant.Id);
+            return await GetVariantById(variant.Id, true);
         }
 
         public async Task UpdateVariant(int id, UpdateProductVariantDto dto)

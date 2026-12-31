@@ -48,6 +48,14 @@ namespace Tier_X_App.DAL.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IEnumerable<Order>> GetSalesByEmployeeId(int employeeId, int branchId, DateTime since)
+        {
+            return await WithDetails()
+                .Where(o => o.EmployeeId == employeeId && o.BranchId == branchId && o.OrderDate >= since)
+                .OrderByDescending(o => o.OrderDate)
+                .ToListAsync();
+        }
+
         public async Task CreateOrder(Order order)
         {
             await _context.Orders.AddAsync(order);

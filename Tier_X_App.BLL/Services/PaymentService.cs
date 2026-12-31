@@ -10,6 +10,7 @@ namespace Tier_X_App.BLL.Services
     {
         private readonly IPaymentRepository _repo;
         private readonly IOrderRepository _orderRepo;
+        private readonly IRefundRequestRepository _refundRepo;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
 
@@ -19,24 +20,28 @@ namespace Tier_X_App.BLL.Services
             [PaymentStatus.Paid] = [PaymentStatus.Refunded]
         };
 
-        public PaymentService(IPaymentRepository repo, IOrderRepository orderRepo, IUnitOfWork unitOfWork, IMapper mapper)
+        public PaymentService(
+            IPaymentRepository repo,
+            IOrderRepository orderRepo,
+            IRefundRequestRepository refundRepo,
+            IUnitOfWork unitOfWork,
+            IMapper mapper)
         {
             _repo = repo;
             _orderRepo = orderRepo;
+            _refundRepo = refundRepo;
             _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
 
         public async Task<PaymentDto> CreatePayment(CreatePaymentDto dto, UserDto actor)
         {
-            var method = EnumText.Parse<PaymentMethod>(dto.PaymentMethod, "payment method");
-            var order = await FindVisibleOrder(dto.OrderId, actor);
+            // Sales Employees record a payment as part of an in-store sale
+            if (Access.IsSalesEmployee(actor))
+                throw new ForbiddenException("Forbidden: Branch Manager access required");
 
-            var transactionId = string.IsNullOrWhiteSpace(dto.TransactionId) ? null : dto.TransactionId.Trim();
-            if (method != PaymentMethod.Cash && transactionId == null)
-                throw new BadRequestException("TransactionId is required for non-cash payments");
-            if (transactionId != null && await _repo.TransactionIdExists(transactionId))
-                throw new ConflictException("Transaction ID already exists");
+            var order = await FindVisibleOrder(dto.OrderId, actor);
+            var (method, transactionId) = await PaymentRules.Read(_repo, dto.PaymentMethod, dto.TransactionId);
 
             if (dto.Amount is decimal asked && (asked <= 0 || decimal.Round(asked, 2) != asked))
                 throw new BadRequestException("Amount must be greater than zero with at most 2 decimals");
@@ -55,10 +60,14 @@ namespace Tier_X_App.BLL.Services
                 if (!await _orderRepo.TryLockOpenOrder(order.Id))
                     throw new ConflictException("Cannot pay for a cancelled or rejected order");
 
-                var committed = await _repo.SumAmounts(order.Id, PaymentStatus.Pending, PaymentStatus.Paid);
+                // A refund after delivery settles that amount; before delivery the customer may pay again
+                PaymentStatus[] settled = order.Status == OrderStatus.Delivered
+                    ? [PaymentStatus.Pending, PaymentStatus.Paid, PaymentStatus.Refunded]
+                    : [PaymentStatus.Pending, PaymentStatus.Paid];
+                var committed = await _repo.SumAmounts(order.Id, settled);
                 var remaining = order.TotalAmount - committed;
                 if (remaining <= 0)
-                    throw new ConflictException("This order's payments already cover its total");
+                    throw new ConflictException("This order is already paid, waiting for confirmation or refunded");
 
                 payment.Amount = dto.Amount ?? remaining;
                 if (payment.Amount > remaining)
@@ -86,7 +95,7 @@ namespace Tier_X_App.BLL.Services
             return _mapper.Map<List<PaymentDto>>(await _repo.GetPaymentsByBranchId(branchId));
         }
 
-        public async Task UpdatePaymentStatus(int paymentId, UpdatePaymentStatusDto dto, int employeeBranchId)
+        public async Task UpdatePaymentStatus(int paymentId, UpdatePaymentStatusDto dto, UserDto actor)
         {
             var newStatus = EnumText.Parse<PaymentStatus>(dto.Status, "payment status");
 
@@ -94,8 +103,10 @@ namespace Tier_X_App.BLL.Services
             if (payment?.Order == null)
                 throw new NotFoundException("Payment not found");
 
-            if (payment.Order.BranchId != employeeBranchId)
+            if (payment.Order.BranchId != actor.BranchId)
                 throw new ForbiddenException("You can only manage payments for orders in your assigned branch");
+            if (Access.IsSalesEmployee(actor) && newStatus != PaymentStatus.Paid)
+                throw new ForbiddenException($"Forbidden: only a Branch Manager can set a payment to '{newStatus}'");
 
             if (!AllowedTransitions.TryGetValue(payment.Status, out var validNext) || !validNext.Contains(newStatus))
                 throw new ConflictException($"Cannot change payment status from '{payment.Status}' to '{newStatus}'");
@@ -117,6 +128,9 @@ namespace Tier_X_App.BLL.Services
 
                 if (!await _repo.TryChangeStatus(payment.Id, payment.Status, newStatus, paidAt))
                     throw new ConflictException("This payment was just changed by someone else. Refresh and try again");
+
+                if (newStatus == PaymentStatus.Refunded)
+                    await _refundRepo.ApprovePending(payment.Id, actor.EmployeeId!.Value, "Refunded directly by the manager");
             });
         }
 

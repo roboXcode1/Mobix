@@ -23,6 +23,16 @@ namespace Tier_X_App.BLL.DTOs
         public List<OrderDto> RecentOrders { get; set; } = new();
     }
 
+    // For Sales Employees: their own sales and the branch's open work, never its revenue
+    public class SalesDashboardDto
+    {
+        public decimal MySalesToday { get; set; }
+        public int MyOrdersToday { get; set; }
+        public int PendingOrderCount { get; set; }
+        public int LowStockProductCount { get; set; }
+        public List<OrderDto> RecentOrders { get; set; } = new();
+    }
+
     public class BranchManagerDashboardDto
     {
         public int BranchId { get; set; }

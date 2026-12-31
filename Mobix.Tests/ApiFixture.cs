@@ -87,6 +87,25 @@ namespace Mobix.Tests
             return (await LogIn(email), user.GetProperty("user").GetProperty("id").GetString()!);
         }
 
+        // A signed-in employee of the main branch, or of the second one
+        public async Task<(HttpClient Client, int EmployeeId)> NewEmployee(string designation, bool otherBranch = false)
+        {
+            var email = $"staff{Interlocked.Increment(ref _sequence)}@example.test";
+            var employee = await Created(Manager, "/api/Employee", new { name = $"Staff {email}", email, password = Password, designation });
+            var id = employee.GetProperty("id").GetInt32();
+
+            if (otherBranch)
+            {
+                // The API only adds staff to the manager's own branch
+                using var scope = Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                db.Employees.Single(e => e.Id == id).BranchId = OtherBranchId;
+                await db.SaveChangesAsync();
+            }
+
+            return (await LogIn(email), id);
+        }
+
         // A new product with one variant, stocked in the main branch
         public async Task<(int ProductId, int VariantId, int StockId)> NewVariant(decimal price, int stock)
         {

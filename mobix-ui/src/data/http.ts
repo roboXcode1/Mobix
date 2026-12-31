@@ -10,17 +10,33 @@ export function onSessionExpired(handler: (() => void) | null) {
   sessionExpired = handler;
 }
 
-function readMessage(status: number, body: unknown): string {
+const UNAVAILABLE = "This isn't available right now. Please try again later.";
+const BY_STATUS: Record<number, string> = {
+  400: "Some of the details aren't valid. Check them and try again.",
+  403: "Your account doesn't have permission to do this.",
+  404: UNAVAILABLE,
+  405: UNAVAILABLE,
+  409: "Someone else changed this at the same time. Reload the page and try again.",
+  413: "This file is too large.",
+  415: "This type of file can't be used.",
+  429: "Too many requests. Wait a moment and try again.",
+};
+/** Messages the framework or the access guard writes for developers. */
+const TECHNICAL = /^The value '.*' is(n't| not) valid|could not be converted|^The (dto|JSON)\b|^Forbidden\b/;
+
+function readMessage(method: string, status: number, body: unknown): string {
   if (status >= 500) return "Something went wrong on our side. Please try again in a moment.";
   if (body && typeof body === "object") {
     // ASP.NET model validation: { errors: { Field: ["message"] } }
     if ("errors" in body && body.errors && typeof body.errors === "object") {
-      const messages = Object.values(body.errors as Record<string, string[]>).flat();
+      const messages = Object.values(body.errors as Record<string, string[]>).flat().filter((m) => !TECHNICAL.test(m));
       if (messages.length) return messages.join(" ");
     }
-    if ("message" in body && typeof body.message === "string") return body.message;
+    if ("message" in body && typeof body.message === "string" && !TECHNICAL.test(body.message)) return body.message;
   }
-  return `Request failed (${status}).`;
+  // Someone only loading a page has no details to check.
+  if (status === 400 && method === "GET") return UNAVAILABLE;
+  return BY_STATUS[status] ?? "Something went wrong. Please try again in a moment.";
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -45,7 +61,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
 
   if (!response.ok) {
-    const message = readMessage(response.status, data);
+    const message = readMessage(method, response.status, data);
     // The API's session guard answers exactly "Unauthorized"; a wrong password has its own message.
     if (response.status === 401 && message === "Unauthorized") {
       sessionExpired?.();

@@ -15,6 +15,8 @@ namespace Tier_X_App.DAL.Repositories
         Task<bool> HasPaymentWithStatus(int orderId, params PaymentStatus[] statuses);
         Task<decimal> SumAmounts(int orderId, params PaymentStatus[] statuses);
         Task<bool> TryChangeStatus(int id, PaymentStatus fromStatus, PaymentStatus toStatus, DateTime? paidAt);
+        // Locks the payment row until the transaction ends. False = it is not paid.
+        Task<bool> TryLockPaidPayment(int id);
         Task CancelPendingPayments(int orderId);
     }
 }

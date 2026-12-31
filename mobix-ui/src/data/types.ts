@@ -23,7 +23,7 @@ export interface Product {
 }
 export interface Stock extends VariantAttributes {
   id: number; productVariantId: number; productId: number; productName: string | null; productModel: string | null;
-  price: number; branchId: number; branchName: string | null; quantity: number;
+  price: number; isActive: boolean; branchId: number; branchName: string | null; quantity: number;
 }
 export interface LineItem extends VariantAttributes {
   id: number; productVariantId: number; productId: number; productName: string | null; productModel: string | null;
@@ -34,9 +34,17 @@ export type OrderStatus = "Pending" | "Confirmed" | "Processing" | "Shipped" | "
 export type PaymentStatus = "Pending" | "Paid" | "Failed" | "Refunded" | "Cancelled";
 export interface Payment { id: number; orderId: number; amount: number; paymentMethod: string; transactionId: string | null; status: PaymentStatus; paidAt: string | null }
 export interface Order {
-  id: number; customerId: string | null; customerName: string | null; branchId: number; branchName: string | null;
-  employeeId: number | null; employeeName: string | null; orderDate: string; totalAmount: number; status: OrderStatus; shippingAddress: string | null; orderItems: LineItem[]; payments: Payment[];
+  id: number; customerId: string | null; customerName: string | null; customerPhone: string | null; branchId: number; branchName: string | null;
+  employeeId: number | null; employeeName: string | null; soldBy: string; orderDate: string; totalAmount: number; status: OrderStatus; shippingAddress: string | null; orderItems: LineItem[]; payments: Payment[];
 }
+export type RefundRequestStatus = "Pending" | "Approved" | "Rejected";
+export interface RefundRequest {
+  id: number; paymentId: number; orderId: number; amount: number; paymentMethod: string; reason: string; status: RefundRequestStatus;
+  requestedByEmployeeId: number | null; requestedByName: string | null; reviewedByEmployeeId: number | null; reviewedByName: string | null;
+  reviewNote: string | null; createdAt: string; reviewedAt: string | null;
+}
+export type SalesPeriod = "today" | "7days" | "30days";
+export interface MySales { orderCount: number; totalSales: number; orders: Order[] }
 export interface CustomerDashboard {
   totalOrders: number; pendingOrders: number; completedOrders: number; cartItemCount: number;
   recentOrders: Order[]; recentPayments: Payment[];
@@ -45,9 +53,31 @@ export interface EmployeeDashboard {
   branchId: number; totalProducts: number; totalBranchStockQuantity: number; lowStockProductCount: number;
   pendingOrderCount: number; processingOrderCount: number; deliveredOrderCount: number; totalBranchSales: number; recentOrders: Order[];
 }
+/** For Sales Employees. Has no branch revenue. */
+export interface SalesDashboard { mySalesToday: number; myOrdersToday: number; pendingOrderCount: number; lowStockProductCount: number; recentOrders: Order[] }
 export interface ManagerDashboard {
   branchId: number; totalBranchEmployees: number; totalBranchStockQuantity: number; lowStockProducts: Stock[];
   totalBranchOrders: number; orderStatusBreakdown: Partial<Record<OrderStatus, number>>; totalBranchSales: number; deliveredSales: number;
+}
+export type ReportPeriod = "monthly" | "annual";
+/** `averageOrderValue` is null without paid orders. */
+export interface ReportTotals {
+  orders: number; paidOrders: number; unitsSold: number; netSales: number; refunds: number; cancelledOrders: number; averageOrderValue: number | null;
+}
+/** One day or month. The days are "2026-12-31", both included. */
+export interface ReportRow extends ReportTotals { start: string; end: string }
+export interface Report {
+  period: ReportPeriod; start: string; end: string; previousStart: string; inProgress: boolean;
+  totals: ReportTotals; previousTotals: ReportTotals;
+  /** Percent against the previous period; null when there is nothing to compare with. */
+  changes: Record<Exclude<keyof ReportTotals, "orders">, number | null>;
+  rows: ReportRow[]; previousNetSales: number[];
+  topProducts: { productId: number; name: string; model: string; sales: number; unitsSold: number }[];
+  categories: { categoryId: number; name: string; sales: number; unitsSold: number }[];
+  paymentMethods: { method: string; amount: number; payments: number }[];
+  orderStatuses: { status: OrderStatus; orders: number }[];
+  paymentsWithoutDate: number; paidOnClosedOrders: number; paidOnClosedOrdersAmount: number;
+  insights: string[];
 }
 
 // Request bodies
@@ -62,4 +92,8 @@ export interface RegisterInput { name: string; email: string; password: string; 
 export interface EmployeeInput extends RegisterInput { designation: string }
 export interface ManagerInput extends RegisterInput { branchId: number }
 export interface SaleItemInput { productVariantId: number; quantity: number }
+export interface InStoreSaleInput {
+  items: SaleItemInput[]; customerName: string | null; customerPhone: string | null;
+  paymentMethod: string; transactionId: string | null; expectedTotal: number;
+}
 export interface PaymentInput { orderId: number; paymentMethod: string; transactionId: string | null }

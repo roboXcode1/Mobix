@@ -1,6 +1,8 @@
-import { orderRepository, paymentRepository } from "@/data/repositories/salesRepository";
-import type { Order, OrderStatus, Payment, PaymentStatus, SaleItemInput } from "../models";
-import { canCancel, canPay, nextOrderStatuses, nextPaymentStatuses, requireId, requireTransactionId, RuleError } from "../rules";
+import { orderRepository, paymentRepository, refundRequestRepository } from "@/data/repositories/salesRepository";
+import type { InStoreSaleInput, Order, OrderStatus, Payment, PaymentStatus, RefundRequest, SalesPeriod, Stock } from "../models";
+import { dayOf } from "../format";
+import { canCancel, canPay, isClosed, requireId, requireTransactionId, RuleError } from "../rules";
+import { searchStock } from "./stockService";
 
 export const orderService = {
   mine: () => orderRepository.mine(),
@@ -10,10 +12,14 @@ export const orderService = {
     return orderRepository.get(id);
   },
 
-  /** A walk-in sale from the employee's own branch. The API prices it and takes the stock. */
-  async sellInStore(items: SaleItemInput[]) {
-    if (!items.length) throw new RuleError("Add at least one item to the sale.");
-    return orderRepository.inStore(items);
+  /** The signed-in employee's own counter sales. */
+  mySales: (period: SalesPeriod) => orderRepository.mySales(period),
+
+  /** A counter sale from the employee's own branch, saved together with its payment. The API prices it and checks the stock again. */
+  async sellInStore(sale: InStoreSaleInput) {
+    if (!sale.items.length) throw new RuleError("Add at least one product to the sale.");
+    requireTransactionId(sale.paymentMethod, sale.transactionId);
+    return orderRepository.inStore(sale);
   },
 
   async cancel(order: Order) {
@@ -22,7 +28,6 @@ export const orderService = {
   },
 
   async updateStatus(order: Order, status: OrderStatus) {
-    if (!nextOrderStatuses(order.status).includes(status)) throw new RuleError(`An order can't go from ${order.status} to ${status}.`);
     await orderRepository.updateStatus(order.id, status);
   },
 };
@@ -34,19 +39,41 @@ export const paymentService = {
   /** Pays whatever is still unpaid; the API works out the amount. */
   async pay(orderId: number, paymentMethod: string, transactionId: string | null) {
     requireTransactionId(paymentMethod, transactionId);
-    if (!canPay(await orderRepository.get(orderId))) throw new RuleError("This order is already covered by a payment, or is closed.");
+    if (!canPay(await orderRepository.get(orderId))) throw new RuleError("This order has nothing left to pay, or is closed.");
     await paymentRepository.create({ orderId, paymentMethod, transactionId });
   },
 
-  /** Money taken at the counter: recorded and marked paid in one go. */
-  async receive(orderId: number, paymentMethod: string, transactionId: string | null) {
-    requireTransactionId(paymentMethod, transactionId);
-    const payment = await paymentRepository.create({ orderId, paymentMethod, transactionId });
-    await paymentRepository.updateStatus(payment.id, "Paid");
-  },
-
   async updateStatus(payment: Payment, status: PaymentStatus) {
-    if (!nextPaymentStatuses(payment.status).includes(status)) throw new RuleError(`A payment can't go from ${payment.status} to ${status}.`);
     await paymentRepository.updateStatus(payment.id, status);
   },
 };
+
+export const refundService = {
+  /** Null when they can't be loaded, so that payments can still be shown. */
+  forBranch: (): Promise<RefundRequest[] | null> => refundRequestRepository.forBranch().catch(() => null),
+  request: (payment: Payment, reason: string) => refundRequestRepository.create(payment.id, reason),
+  approve: (request: RefundRequest, note: string | null) => refundRequestRepository.approve(request.id, note),
+  reject: (request: RefundRequest, note: string) => refundRequestRepository.reject(request.id, note),
+};
+
+/** What the branch can sell now, matched by name, model, SKU or version. */
+export const sellable = (stocks: Stock[], search: string) => searchStock(stocks.filter((s) => s.quantity > 0 && s.isActive !== false), search);
+
+/** `show` is "open", "all" or one status. The days are "2026-12-31", both included. */
+export interface OrderQuery { show: string; search: string; from: string; to: string }
+
+const isOpen = (order: Order) => !isClosed(order) && order.status !== "Delivered";
+/** An order number has to match exactly. Names match in part, and so do phone numbers from four digits on. */
+const findsOrder = (order: Order, word: string) =>
+  String(order.id) === word.replace(/^#/, "") ||
+  (order.customerName ?? "Walk-in customer").toLowerCase().includes(word) ||
+  (word.length >= 4 && !!order.customerPhone?.includes(word));
+
+export function queryOrders(orders: Order[], { show, search, from, to }: OrderQuery) {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  return orders.filter((o) => {
+    if (show === "open" ? !isOpen(o) : show !== "all" && o.status !== show) return false;
+    const day = dayOf(o.orderDate);
+    return (!from || day >= from) && (!to || day <= to) && words.every((w) => findsOrder(o, w));
+  });
+}

@@ -7,6 +7,8 @@ namespace Tier_X_App.DAL.Repositories
         Task<Order?> GetOrderById(int id);
         Task<IEnumerable<Order>> GetOrdersByCustomerId(string customerId);
         Task<IEnumerable<Order>> GetOrdersByBranchId(int branchId);
+        // In-store sales the employee recorded since the given UTC time
+        Task<IEnumerable<Order>> GetSalesByEmployeeId(int employeeId, int branchId, DateTime since);
         // Saves the order together with its items
         Task CreateOrder(Order order);
 

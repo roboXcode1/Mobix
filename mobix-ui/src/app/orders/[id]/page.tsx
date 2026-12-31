@@ -1,7 +1,7 @@
 "use client";
 import { CreditCard, Truck } from "lucide-react";
 import { useParams } from "next/navigation";
-import { formatDate, formatMoney } from "@/business/format";
+import { formatDate, formatMoney, paidDate } from "@/business/format";
 import { amountDue, canCancel, canPay, isClosed, LIMITS, PAYMENT_METHODS, paymentMethodLabel } from "@/business/rules";
 import { orderService, paymentService } from "@/business/services/orderService";
 import { Form } from "@/components/form";
@@ -29,7 +29,7 @@ function OrderDetail() {
                 <Card>
                   <CardTitle icon={CreditCard}>Payment</CardTitle>
                   {o.payments.map((p) => (
-                    <div key={p.id} className="mb-3 flex items-start justify-between gap-3 text-sm"><span className="min-w-0 break-words">{formatMoney(p.amount)} by {paymentMethodLabel(p.paymentMethod)}{p.transactionId && <span className="block text-muted">Ref {p.transactionId}</span>}{p.paidAt && <span className="block text-muted">Paid {formatDate(p.paidAt)}</span>}</span><Status value={p.status} /></div>
+                    <div key={p.id} className="mb-3 flex items-start justify-between gap-3 text-sm"><span className="min-w-0 break-words">{formatMoney(p.amount)} by {paymentMethodLabel(p.paymentMethod)}{p.transactionId && <span className="block text-muted">Ref {p.transactionId}</span>}{(p.paidAt || p.status === "Paid") && <span className="block text-muted">{p.paidAt ? "Paid " : ""}{paidDate(p)}</span>}</span><Status value={p.status} /></div>
                   ))}
                   {canPay(o) ? (
                     <Form submit={`Submit payment of ${formatMoney(amountDue(o))}`} success="Payment details sent" fields={[

@@ -6,6 +6,7 @@ namespace Tier_X_App.BLL.Services
     {
         Task<CustomerDashboardDto> GetCustomerDashboard(string customerId);
         Task<EmployeeDashboardDto> GetEmployeeDashboard(int branchId);
+        Task<SalesDashboardDto> GetSalesDashboard(UserDto employee);
         Task<BranchManagerDashboardDto> GetBranchManagerDashboard(int branchId);
     }
 }

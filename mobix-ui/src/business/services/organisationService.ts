@@ -59,5 +59,6 @@ export const employeeService = {
 export const dashboardService = {
   customer: () => dashboardRepository.customer(),
   employee: () => dashboardRepository.employee(),
+  sales: () => dashboardRepository.sales(),
   manager: () => dashboardRepository.manager(),
 };

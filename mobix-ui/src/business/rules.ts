@@ -6,7 +6,7 @@ export class RuleError extends Error {}
 /** Column sizes from the C# models, used as input limits. */
 export const LIMITS = {
   name: 100, email: 100, phone: 30, address: 300, title: 150, model: 100, designation: 50,
-  description: 1000, imageUrl: 500, transactionId: 100, sku: 64, color: 50, spec: 30, stock: 1_000_000, price: 100_000_000,
+  description: 1000, imageUrl: 500, transactionId: 100, sku: 64, color: 50, spec: 30, note: 500, saleQuantity: 1_000, stock: 1_000_000, price: 100_000_000,
 } as const;
 
 export const MANAGER = "Branch Manager";
@@ -47,7 +47,9 @@ const ORDER_STEPS: Record<OrderStatus, OrderStatus[]> = {
   Shipped: ["Delivered"],
   Delivered: [], Rejected: [], Cancelled: [],
 };
-export const nextOrderStatuses = (status: OrderStatus) => ORDER_STEPS[status] ?? [];
+/** Only managers can close an order; sales employees move it forward. */
+export const nextOrderStatuses = (status: OrderStatus, manager: boolean) =>
+  (ORDER_STEPS[status] ?? []).filter((next) => manager || (next !== "Rejected" && next !== "Cancelled"));
 
 // Same transitions as PaymentService.AllowedTransitions in the BLL.
 const PAYMENT_STEPS: Record<PaymentStatus, PaymentStatus[]> = {
@@ -55,7 +57,9 @@ const PAYMENT_STEPS: Record<PaymentStatus, PaymentStatus[]> = {
   Paid: ["Refunded"],
   Failed: [], Refunded: [], Cancelled: [],
 };
-export const nextPaymentStatuses = (status: PaymentStatus) => PAYMENT_STEPS[status] ?? [];
+/** Sales employees can only mark a payment paid. */
+export const nextPaymentStatuses = (status: PaymentStatus, manager: boolean) =>
+  (PAYMENT_STEPS[status] ?? []).filter((next) => manager || next === "Paid");
 
 export const isClosed = (order: Order) => order.status === "Cancelled" || order.status === "Rejected";
 export const findPaid = (order: Order): Payment | undefined => order.payments.find((p) => p.status === "Paid");
@@ -65,8 +69,9 @@ const totalOf = (order: Order, ...statuses: PaymentStatus[]) =>
 // Worked out in cents, so that 0.1 + 0.2 leaves nothing over.
 const shortfall = (order: Order, paid: number) => Math.max(0, Math.round((order.totalAmount - paid) * 100)) / 100;
 
-/** What no payment, waiting or completed, covers yet. */
-export const amountDue = (order: Order) => shortfall(order, totalOf(order, "Pending", "Paid"));
+/** What is still to pay. A refund after delivery settles that amount, as in PaymentService in the BLL. */
+export const amountDue = (order: Order) =>
+  shortfall(order, order.status === "Delivered" ? totalOf(order, "Pending", "Paid", "Refunded") : totalOf(order, "Pending", "Paid"));
 export const canPay = (order: Order) => !isClosed(order) && amountDue(order) > 0;
 
 export function paymentSummary(order: Order): PaymentStatus | "Unpaid" | "Part paid" {
@@ -79,6 +84,9 @@ export function paymentSummary(order: Order): PaymentStatus | "Unpaid" | "Part p
 export function requireTransactionId(method: string, transactionId: string | null) {
   if (method !== "Cash" && !transactionId) throw new RuleError("Enter the transaction ID. Only cash payments can leave it blank.");
 }
+
+/** What a sale adds up to, in whole paisa. */
+export const saleTotal = (lines: { price: number; quantity: number }[]) => Math.round(lines.reduce((sum, l) => sum + l.price * l.quantity, 0) * 100) / 100;
 
 /** Ids come from the address bar, so they can be anything. */
 export function requireId(id: number, what: string) {

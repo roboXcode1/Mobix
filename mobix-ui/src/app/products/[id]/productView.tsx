@@ -34,7 +34,7 @@ function Details({ product }: { product: Product }) {
   return (
     <>
       <div className="grid items-start gap-8 md:grid-cols-2 lg:gap-12">
-        <ProductImage product={product} eager className="aspect-square max-h-[70dvh] w-full rounded-2xl md:sticky md:top-24" />
+        <div className="self-start md:sticky md:top-24"><ProductImage product={product} eager className="aspect-square max-h-[70dvh] w-full rounded-2xl" /></div>
         <div className="min-w-0">
           <p className="text-sm font-medium text-muted">{product.brandName}</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight break-words text-navy lg:text-[2rem] lg:leading-tight">{product.name}</h1>

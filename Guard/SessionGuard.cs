@@ -41,6 +41,9 @@ namespace Mobix.Guard
             return user;
         }
 
+        // For public actions that show staff more, such as inactive products
+        public static async Task<bool> IsEmployee(this HttpContext context) => (await GetUser(context))?.Role == "Employee";
+
         // The signed-in user, on actions guarded by one of the authorizers below
         public static UserDto CurrentUser(this HttpContext context) => (UserDto)context.Items[CacheKey]!;
 
@@ -50,6 +53,12 @@ namespace Mobix.Guard
 
     public class SessionAuthorizer : ActionFilterAttribute
     {
+        public SessionAuthorizer()
+        {
+            // Before the automatic check of the request body (-2000), so a refused user gets 401 or 403, not 400
+            Order = -3000;
+        }
+
         public override async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
             var user = await SessionAccess.GetUser(context.HttpContext);

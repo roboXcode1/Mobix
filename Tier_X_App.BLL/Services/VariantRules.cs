@@ -7,8 +7,11 @@ namespace Tier_X_App.BLL.Services
     internal static class VariantRules
     {
         // Checks the fields and copies them onto the variant
-        public static void Apply(ProductVariant variant, ProductVariantFieldsDto dto)
+        public static void Apply(ProductVariant variant, ProductVariantFieldsDto? dto)
         {
+            // A JSON list can hold null
+            if (dto == null)
+                throw new BadRequestException("A variant cannot be empty");
             if (string.IsNullOrWhiteSpace(dto.SKU))
                 throw new BadRequestException("SKU is required");
             if (string.IsNullOrWhiteSpace(dto.Color))

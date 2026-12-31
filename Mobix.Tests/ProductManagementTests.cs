@@ -62,6 +62,12 @@ namespace Mobix.Tests
             Assert.False(await Lists(customer, productId, "?includeInactive=true"));
             Assert.False(await Lists(customer, productId, "/search?keyword=Phone"));
             Assert.Equal(HttpStatusCode.NotFound, (await customer.GetAsync($"/api/Product/{productId}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await customer.GetAsync($"/api/ProductVariant/{variantId}")).StatusCode);
+            foreach (var url in new[] { $"/api/ProductVariant?productId={productId}", $"/api/Stock/product/{productId}" })
+            {
+                Assert.Equal(0, (await customer.GetFromJsonAsync<JsonElement>(url)).GetArrayLength());
+                Assert.Equal(1, (await _api.Manager.GetFromJsonAsync<JsonElement>(url)).GetArrayLength());
+            }
 
             // Still there for staff
             Assert.False(await Lists(_api.Manager, productId));
@@ -79,6 +85,19 @@ namespace Mobix.Tests
             Assert.True(await Lists(customer, productId));
             Assert.Equal(HttpStatusCode.Created,
                 (await customer.PostAsJsonAsync("/api/Order/checkout", new { branchId = _api.BranchId, shippingAddress = "Home" })).StatusCode);
+        }
+
+        [Fact]
+        public async Task Odd_input_is_refused_instead_of_crashing()
+        {
+            var longText = new string('x', 5000);
+            foreach (var url in new[] { "Product", "Brand", "Category" })
+                Assert.Equal(HttpStatusCode.BadRequest, (await _api.Manager.GetAsync($"/api/{url}/search?keyword={longText}")).StatusCode);
+
+            var product = await _api.Manager.PostAsJsonAsync("/api/Product",
+                new { name = "P", model = "M", brandId = _api.BrandId, categoryId = _api.CategoryId, variants = new object?[] { null } });
+            var sale = await _api.Manager.PostAsJsonAsync("/api/Order/in-store", new { items = new object?[] { null } });
+            Assert.All([product, sale], r => Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode));
         }
 
         [Fact]

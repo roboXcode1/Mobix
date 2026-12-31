@@ -3,8 +3,9 @@ import { useState } from "react";
 import { LIMITS } from "@/business/rules";
 import { brandService, categoryService } from "@/business/services/catalogService";
 import { FormButton } from "@/components/form";
+import { Gate } from "@/components/gate";
 import { useLoad } from "@/components/hooks";
-import { Card, ConfirmButton, Load, PageHeader } from "@/components/ui";
+import { Card, ConfirmButton, Load } from "@/components/ui";
 
 function NameList({ title, what, service }: { title: string; what: string; service: typeof brandService }) {
   const [keyword, setKeyword] = useState("");
@@ -34,12 +35,11 @@ function NameList({ title, what, service }: { title: string; what: string; servi
 
 export default function StaffCatalogPage() {
   return (
-    <>
-      <PageHeader title="Brands and categories" />
+    <Gate allow="manager">
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
         <NameList title="Brands" what="brand" service={brandService} />
         <NameList title="Categories" what="category" service={categoryService} />
       </div>
-    </>
+    </Gate>
   );
 }

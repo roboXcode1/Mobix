@@ -1,6 +1,6 @@
 import { http } from "../http";
 import type {
-  Branch, BranchInput, Company, CompanyInput, CustomerDashboard, Employee, EmployeeDashboard, EmployeeInput, ManagerDashboard, ManagerInput,
+  Branch, BranchInput, Company, CompanyInput, CustomerDashboard, Employee, EmployeeDashboard, EmployeeInput, ManagerDashboard, ManagerInput, SalesDashboard,
 } from "../types";
 
 export const companyRepository = {
@@ -31,5 +31,6 @@ export const employeeRepository = {
 export const dashboardRepository = {
   customer: () => http.get<CustomerDashboard>("/Dashboard/customer"),
   employee: () => http.get<EmployeeDashboard>("/Dashboard/employee"),
+  sales: () => http.get<SalesDashboard>("/Dashboard/sales"),
   manager: () => http.get<ManagerDashboard>("/Dashboard/branch-manager"),
 };

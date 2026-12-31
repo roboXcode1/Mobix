@@ -26,6 +26,8 @@ namespace Tier_X_App.DAL
             services.AddScoped<ICartItemRepository, CartItemRepository>();
             services.AddScoped<IOrderRepository, OrderRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();
+            services.AddScoped<IRefundRequestRepository, RefundRequestRepository>();
+            services.AddScoped<IReportRepository, ReportRepository>();
 
             services.AddSingleton<IProductImageStore>(new ProductImageStore(uploadsPath));
 

@@ -34,7 +34,7 @@ const readVariant = (v: Values): VariantInput => ({
 });
 
 /** The versions of one product, listed under its row. */
-export function Variants({ product, onChange }: { product: Product; onChange: () => void }) {
+export function Variants({ product, canEdit, onChange }: { product: Product; canEdit: boolean; onChange: () => void }) {
   return (
     <div className="space-y-3">
       <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
@@ -43,14 +43,14 @@ export function Variants({ product, onChange }: { product: Product; onChange: ()
             <span className="min-w-48 flex-1"><span className="font-medium">{variantLabel(v)}</span><span className="block text-muted">SKU {v.sku}</span></span>
             <span className="tabular-nums">{formatMoney(v.price)}</span>
             <span className="text-muted tabular-nums">{v.totalAvailableStock} in all branches</span>
-            <span className="flex gap-2">
+            {canEdit && <span className="flex gap-2">
               <FormButton label="Edit" variant="secondary" title={`Edit ${variantLabel(v)}`} submit="Save version" success="Version saved" fields={variantFields(v)} onSubmit={(values) => variantService.save(product.id, v.id, readVariant(values))} onDone={onChange} />
               <ConfirmButton label="Delete" title={`Delete ${variantLabel(v)}?`} message="A version with stock, orders or carts can't be deleted, and a product keeps at least one." confirm="Delete version" danger action={() => variantService.remove(v.id)} success="Version deleted" onDone={onChange} />
-            </span>
+            </span>}
           </li>
         ))}
       </ul>
-      <FormButton label="Add version" title={`Add a version of ${product.name}`} submit="Add version" success="Version added" fields={variantFields()} onSubmit={(values) => variantService.save(product.id, null, readVariant(values))} onDone={onChange} />
+      {canEdit && <FormButton label="Add version" title={`Add a version of ${product.name}`} submit="Add version" success="Version added" fields={variantFields()} onSubmit={(values) => variantService.save(product.id, null, readVariant(values))} onDone={onChange} />}
     </div>
   );
 }

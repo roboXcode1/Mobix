@@ -77,3 +77,20 @@
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
 }
+
+/* Printing keeps only the page's own content, such as a receipt. */
+@media print {
+  body, main[data-dashboard] { background: #fff !important; }
+  main > .shell { max-width: none; padding: 0; }
+  .Toastify { display: none; }
+  /* Reports: charts shrink to the paper and rows are close together. */
+  [data-report] .recharts-responsive-container > div, [data-report] .recharts-wrapper { width: 100% !important; height: 100% !important; }
+  [data-report] .recharts-wrapper > .recharts-surface { width: 100% !important; height: auto !important; max-height: 100%; }
+  [data-report] .recharts-legend-wrapper { left: 0 !important; width: 100% !important; }
+  [data-report] .recharts-tooltip-wrapper { display: none; }
+  [data-report] .table { min-width: 0; font-size: 0.75rem; }
+  /* The total belongs under the last row, not on every sheet. */
+  [data-report] tfoot { display: table-row-group; }
+  [data-report] .table th, [data-report] .table td { height: auto !important; padding: 0.2rem 0.4rem !important; }
+  [data-report] section, [data-report] tr { break-inside: avoid; }
+}
