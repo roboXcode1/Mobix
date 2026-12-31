@@ -290,7 +290,7 @@ dotnet test Mobix.Tests
 2. On the **Variables** tab, set `managerEmail` and `managerPassword`.
 3. Start the API and click **Run**.
 
-It has 152 requests in numbered folders, including checks that the API refuses what it should.
+It has 173 requests in numbered folders, including checks that the API refuses what it should.
 
 > [!CAUTION]
 > The collection creates test records in whichever database the API uses. Run it against a test database.

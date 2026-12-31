@@ -466,6 +466,101 @@
           }
         },
         {
+          "name": "Get Sign-in Methods",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/Auth/external-logins"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Has a password', () => pm.expect(body.hasPassword).to.be.true);",
+                  "  pm.test('Offers Google and GitHub', () => pm.expect(body.providers.map(p => p.provider)).to.eql(['google', 'github']));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set Password When One Exists Check (Expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Auth/set-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newPassword\": \"Another-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unlink a Provider That Is Not Linked Check (Expect 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/Auth/external-logins/google"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown Login Provider Check (Expect 404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/Auth/external/facebook"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.expect(pm.response.code).to.be.oneOf([404]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Logout Customer",
           "event": [
             {
@@ -1314,7 +1409,73 @@
           ]
         },
         {
-          "name": "Create Brand (Employee)",
+          "name": "Forbidden Check - Sales Employee creating a Brand (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Brand",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Not allowed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Branch Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Brand (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -1360,7 +1521,7 @@
           ]
         },
         {
-          "name": "Update Brand (Employee)",
+          "name": "Update Brand (Branch Manager)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1450,7 +1611,7 @@
           ]
         },
         {
-          "name": "Create Brand to Delete (Employee)",
+          "name": "Create Brand to Delete (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -1496,7 +1657,7 @@
           ]
         },
         {
-          "name": "Delete Brand (Employee)",
+          "name": "Delete Brand (Branch Manager)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1520,7 +1681,7 @@
       "name": "07 - Category Management",
       "item": [
         {
-          "name": "Login as Sales Employee",
+          "name": "Login as Branch Manager",
           "request": {
             "method": "POST",
             "header": [
@@ -1532,7 +1693,7 @@
             "url": "{{baseUrl}}/api/Auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{salesEmail}}\",\n  \"password\": \"{{salesPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1546,14 +1707,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Create Category (Employee)",
+          "name": "Create Category (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -1599,7 +1760,7 @@
           ]
         },
         {
-          "name": "Update Category (Employee)",
+          "name": "Update Category (Branch Manager)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1689,7 +1850,7 @@
           ]
         },
         {
-          "name": "Create Category to Delete (Employee)",
+          "name": "Create Category to Delete (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -1735,7 +1896,7 @@
           ]
         },
         {
-          "name": "Delete Category (Employee)",
+          "name": "Delete Category (Branch Manager)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1759,7 +1920,7 @@
       "name": "08 - Product Management & Browsing",
       "item": [
         {
-          "name": "Login as Sales Employee",
+          "name": "Login as Branch Manager",
           "request": {
             "method": "POST",
             "header": [
@@ -1771,7 +1932,7 @@
             "url": "{{baseUrl}}/api/Auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{salesEmail}}\",\n  \"password\": \"{{salesPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1785,14 +1946,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Create Product With Variant (Employee)",
+          "name": "Create Product With Variant (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -1839,7 +2000,7 @@
           ]
         },
         {
-          "name": "Update Product (Employee)",
+          "name": "Update Product (Branch Manager)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -1933,7 +2094,7 @@
           ]
         },
         {
-          "name": "Create Brand for Delete Test (Employee)",
+          "name": "Create Brand for Delete Test (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -1979,7 +2140,7 @@
           ]
         },
         {
-          "name": "Create Category for Delete Test (Employee)",
+          "name": "Create Category for Delete Test (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -2025,7 +2186,7 @@
           ]
         },
         {
-          "name": "Create Product to Delete (Employee)",
+          "name": "Create Product to Delete (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -2071,7 +2232,7 @@
           ]
         },
         {
-          "name": "Delete Product (Employee)",
+          "name": "Delete Product (Branch Manager)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -2090,7 +2251,7 @@
           ]
         },
         {
-          "name": "Delete Test Brand (Employee)",
+          "name": "Delete Test Brand (Branch Manager)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -2109,7 +2270,7 @@
           ]
         },
         {
-          "name": "Delete Test Category (Employee)",
+          "name": "Delete Test Category (Branch Manager)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -2194,7 +2355,7 @@
       "name": "09 - Product Variants",
       "item": [
         {
-          "name": "Login as Sales Employee",
+          "name": "Login as Branch Manager",
           "request": {
             "method": "POST",
             "header": [
@@ -2206,7 +2367,7 @@
             "url": "{{baseUrl}}/api/Auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{salesEmail}}\",\n  \"password\": \"{{salesPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2220,14 +2381,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Add Variant (Employee)",
+          "name": "Add Variant (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -2265,7 +2426,7 @@
           ]
         },
         {
-          "name": "Update Variant (Employee)",
+          "name": "Update Variant (Branch Manager)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -2375,7 +2536,7 @@
           }
         },
         {
-          "name": "Delete Unused Variant (Employee)",
+          "name": "Delete Unused Variant (Branch Manager)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -2399,7 +2560,7 @@
       "name": "10 - Stock & Inventory Management",
       "item": [
         {
-          "name": "Login as Sales Employee",
+          "name": "Login as Branch Manager",
           "request": {
             "method": "POST",
             "header": [
@@ -2411,7 +2572,7 @@
             "url": "{{baseUrl}}/api/Auth/login",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{salesEmail}}\",\n  \"password\": \"{{salesPassword}}\"\n}",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2425,14 +2586,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Add or Create Branch Stock (Employee)",
+          "name": "Add or Create Branch Stock (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -2470,7 +2631,7 @@
           ]
         },
         {
-          "name": "Update Stock Quantity (Employee)",
+          "name": "Update Stock Quantity (Branch Manager)",
           "request": {
             "method": "PATCH",
             "header": [
@@ -3391,7 +3552,73 @@
           }
         },
         {
-          "name": "Third Order -> Cancelled (Employee, Returns Stock)",
+          "name": "Cancel Order Check - Sales Employee (Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/Order/{{returnOrderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Cancelled\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login as Branch Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Third Order -> Cancelled (Branch Manager, Returns Stock)",
           "event": [
             {
               "listen": "test",
@@ -3713,16 +3940,14 @@
           ]
         },
         {
-          "name": "Update Payment Status -> Refunded (Employee)",
+          "name": "Refund Without Approval Check - Sales Employee (Expect 403)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 204', function () {",
-                  "    pm.expect(pm.response.code).to.be.oneOf([204]);",
-                  "});"
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
                 ]
               }
             }
@@ -3746,6 +3971,198 @@
               }
             }
           }
+        },
+        {
+          "name": "Request Refund (Sales Employee)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/RefundRequest",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": {{paymentId}},\n  \"reason\": \"Faulty screen\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.expect(pm.response.code).to.be.oneOf([201]));",
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.collectionVariables.set('refundRequestId', body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request Refund Twice Check (Expect 409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/RefundRequest",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": {{paymentId}},\n  \"reason\": \"Faulty screen\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.expect(pm.response.code).to.be.oneOf([409]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve Refund Check - Sales Employee (Expect 403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/RefundRequest/{{refundRequestId}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Not allowed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Branch Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Branch Refund Requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/RefundRequest?status=Pending"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve Refund (Branch Manager)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/RefundRequest/{{refundRequestId}}/approve",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"Approved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));",
+                  "if (pm.response.code < 300) {",
+                  "  const body = pm.response.json();",
+                  "  pm.test('Is approved', () => pm.expect(body.status).to.eql('Approved'));",
+                  "}"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
@@ -3815,7 +4232,87 @@
           ]
         },
         {
-          "name": "Record Cash Payment for Sale (Employee)",
+          "name": "Get My Sales (Sales Employee)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/Order/my-sales"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Payment Check - Sales Employee (Expect 403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Payment",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": {{saleId}},\n  \"paymentMethod\": \"Cash\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Branch Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record Cash Payment for Sale (Branch Manager)",
           "request": {
             "method": "POST",
             "header": [
@@ -3984,11 +4481,11 @@
           ]
         },
         {
-          "name": "Employee Dashboard (Employee)",
+          "name": "Sales Employee Dashboard (Sales Employee)",
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/api/Dashboard/employee"
+            "url": "{{baseUrl}}/api/Dashboard/sales"
           },
           "event": [
             {
@@ -4056,6 +4553,44 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/Dashboard/branch-manager"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Branch Sales Dashboard (Branch Manager)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/Dashboard/employee"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Branch Report (Branch Manager)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/Report?period=monthly&year=2026&month=12"
           },
           "event": [
             {
@@ -4429,6 +4964,91 @@
           }
         },
         {
+          "name": "Forbidden Check - Sales Employee opening Reports (Expect 403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/Report?period=monthly&year=2026&month=12"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forbidden Check - Sales Employee changing Stock (Expect 403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Stock/{{stockId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.expect(pm.response.code).to.be.oneOf([403]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Branch Manager",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managerEmail}}\",\n  \"password\": \"{{managerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.expect(pm.response.code).to.be.oneOf([200]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Delete Brand In Use Check (Expect 409)",
           "request": {
             "method": "DELETE",
@@ -4452,72 +5072,6 @@
     {
       "name": "17 - Clean Up (Run Last)",
       "item": [
-        {
-          "name": "Login as Sales Employee",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/Auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{salesEmail}}\",\n  \"password\": \"{{salesPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status is 200 (if 401: send 'Log in as manager', then 'Create employee', first)\", () => pm.expect(pm.response.code).to.be.oneOf([200]));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Set Test Stock to 0 (Employee)",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/api/Stock/{{stockId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"quantity\": 0\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status is 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
-                ]
-              }
-            }
-          ]
-        },
         {
           "name": "Login as Branch Manager",
           "request": {
@@ -4561,6 +5115,39 @@
                   "  pm.collectionVariables.set('managerEmployeeId', body.user.employeeId);",
                   "  pm.test('Is a Branch Manager', () => pm.expect(/^branch manager$/i.test(body.user.designation)).to.be.true);",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Set Test Stock to 0 (Branch Manager)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/Stock/{{stockId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204', () => pm.expect(pm.response.code).to.be.oneOf([204]));"
                 ]
               }
             }
@@ -4760,6 +5347,10 @@
     },
     {
       "key": "returnOrderId",
+      "value": ""
+    },
+    {
+      "key": "refundRequestId",
       "value": ""
     }
   ]
