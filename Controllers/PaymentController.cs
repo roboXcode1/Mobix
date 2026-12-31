@@ -18,7 +18,7 @@ namespace Mobix.Controllers
         }
 
 
-        // Customers pay their own orders; employees record payments for their branch's orders
+        // Customers pay their own orders; Branch Managers record payments for their branch's orders
         [HttpPost]
         public async Task<IActionResult> CreatePayment([FromBody] CreatePaymentDto dto)
         {
@@ -36,15 +36,15 @@ namespace Mobix.Controllers
         public async Task<IActionResult> GetBranchPayments() =>
             Ok(await _paymentService.GetPaymentsByBranchId(HttpContext.CurrentBranchId()));
 
-        [HttpGet("order/{orderId}")]
+        [HttpGet("order/{orderId:int}")]
         public async Task<IActionResult> GetPaymentsByOrderId(int orderId) =>
             Ok(await _paymentService.GetPaymentsForOrder(orderId, HttpContext.CurrentUser()));
 
-        [HttpPatch("{id}/status")]
+        [HttpPatch("{id:int}/status")]
         [RoleAuthorizer("Employee")]
         public async Task<IActionResult> UpdatePaymentStatus(int id, [FromBody] UpdatePaymentStatusDto dto)
         {
-            await _paymentService.UpdatePaymentStatus(id, dto, HttpContext.CurrentBranchId());
+            await _paymentService.UpdatePaymentStatus(id, dto, HttpContext.CurrentUser());
             return NoContent();
         }
     }

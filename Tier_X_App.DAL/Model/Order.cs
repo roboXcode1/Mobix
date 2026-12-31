@@ -15,6 +15,13 @@ namespace Tier_X_App.DAL.Model
 
         public ApplicationUser? Customer { get; set; }
 
+        // Optional details of a walk-in customer without an account
+        [MaxLength(100)]
+        public string? WalkInName { get; set; }
+
+        [MaxLength(30)]
+        public string? WalkInPhone { get; set; }
+
         public int BranchId { get; set; }
 
         public Branch? Branch { get; set; }

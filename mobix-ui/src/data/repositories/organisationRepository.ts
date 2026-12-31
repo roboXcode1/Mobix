@@ -1,6 +1,6 @@
 import { http } from "../http";
 import type {
-  Branch, BranchInput, Company, CompanyInput, CustomerDashboard, Employee, EmployeeDashboard, EmployeeInput, ManagerDashboard, ManagerInput,
+  Branch, BranchInput, Company, CompanyInput, CustomerDashboard, Employee, EmployeeDashboard, EmployeeInput, ManagerDashboard, ManagerInput, SalesDashboard,
 } from "../types";
 
 export const companyRepository = {
@@ -12,6 +12,7 @@ export const companyRepository = {
 
 export const branchRepository = {
   list: () => http.get<Branch[]>("/Branch"),
+  get: (id: number) => http.get<Branch>(`/Branch/${id}`),
   byCompany: (companyId: number) => http.get<Branch[]>(`/Branch/company/${companyId}`),
   create: (input: BranchInput) => http.post<Branch>("/Branch", input),
   update: (id: number, input: BranchInput) => http.patch(`/Branch/${id}`, input),
@@ -30,5 +31,6 @@ export const employeeRepository = {
 export const dashboardRepository = {
   customer: () => http.get<CustomerDashboard>("/Dashboard/customer"),
   employee: () => http.get<EmployeeDashboard>("/Dashboard/employee"),
+  sales: () => http.get<SalesDashboard>("/Dashboard/sales"),
   manager: () => http.get<ManagerDashboard>("/Dashboard/branch-manager"),
 };

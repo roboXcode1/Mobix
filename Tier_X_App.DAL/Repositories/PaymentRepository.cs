@@ -51,6 +51,10 @@ namespace Tier_X_App.DAL.Repositories
 
         public async Task CreatePayment(Payment payment)
         {
+            // Reports group by this date, so a paid payment is never saved without one
+            if (payment.Status == PaymentStatus.Paid)
+                payment.PaidAt ??= DateTime.UtcNow;
+
             await _context.Payments.AddAsync(payment);
             await _context.SaveChangesAsync();
         }
@@ -71,11 +75,21 @@ namespace Tier_X_App.DAL.Repositories
 
         public async Task<bool> TryChangeStatus(int id, PaymentStatus fromStatus, PaymentStatus toStatus, DateTime? paidAt)
         {
+            if (toStatus == PaymentStatus.Paid)
+                paidAt ??= DateTime.UtcNow;
+
             return await _context.Payments
                 .Where(p => p.Id == id && p.Status == fromStatus)
                 .ExecuteUpdateAsync(u => u
                     .SetProperty(p => p.Status, toStatus)
                     .SetProperty(p => p.PaidAt, p => paidAt ?? p.PaidAt)) == 1;
+        }
+
+        public async Task<bool> TryLockPaidPayment(int id)
+        {
+            return await _context.Payments
+                .Where(p => p.Id == id && p.Status == PaymentStatus.Paid)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Status, p => p.Status)) == 1;
         }
 
         public async Task CancelPendingPayments(int orderId)

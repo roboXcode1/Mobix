@@ -1,3 +1,4 @@
+using Microsoft.Extensions.FileProviders;
 using Mobix.Middleware;
 using Tier_X_App.BLL;
 
@@ -8,7 +9,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-builder.Services.AddBusinessLogic(builder.Configuration.GetConnectionString("AppDbContext")!);
+
+// Uploaded product pictures. Keep this folder when publishing a new version.
+var uploadsPath = Path.GetFullPath(
+    builder.Configuration["Uploads:Path"] ?? Path.Combine("App_Data", "uploads"), builder.Environment.ContentRootPath);
+Directory.CreateDirectory(uploadsPath);
+
+builder.Services.AddBusinessLogic(builder.Configuration.GetConnectionString("AppDbContext")!, uploadsPath);
 
 // The frontend origins that may call the API with the session cookie
 const string FrontendCors = "Frontend";
@@ -44,6 +51,18 @@ else
 }
 
 app.UseCors(FrontendCors);
+
+// Under /api, so the frontend's existing proxy serves the pictures too
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsPath),
+    RequestPath = "/api/uploads",
+    OnPrepareResponse = c =>
+    {
+        c.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        c.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    }
+});
 
 app.UseSession();
 

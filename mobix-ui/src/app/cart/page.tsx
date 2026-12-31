@@ -28,7 +28,7 @@ function Cart() {
       </PageHeader>
       <Load from={view}>
         {({ cart, branches, maxByVariant }) => {
-          if (!cart.items.length) return <Empty icon={ShoppingCart} title="Your cart is empty"><LinkButton href="/products" className="mt-2">Browse phones</LinkButton></Empty>;
+          if (!cart.items.length) return <Empty icon={ShoppingCart} title="Your cart is empty"><LinkButton href="/products" className="mt-2">Browse products</LinkButton></Empty>;
           const ready = branches.filter((b) => !b.missing.length);
           return (
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -36,7 +36,7 @@ function Cart() {
                 <ul className="divide-y divide-line">
                   {cart.items.map((item) => (
                     <li key={item.id} className="flex flex-wrap items-center gap-4 py-4 first:pt-0 last:pb-0">
-                      {products[item.productId] && <ProductImage product={products[item.productId]!} plain compact className="size-24 rounded-xl border border-line" />}
+                      {products[item.productId] && <ProductImage product={products[item.productId]!} compact className="size-24 rounded-xl border border-line" />}
                       <div className="min-w-40 flex-1"><Link href={`/products/${item.productId}`} className="font-medium hover:text-brand">{item.productName}</Link><p className="text-sm text-muted">{item.productModel}, {variantLabel(item)}</p><p className="text-sm text-muted">{formatMoney(item.unitPrice)} each</p></div>
                       <div className="flex items-center gap-1">
                         <Button variant="secondary" aria-label={`One fewer ${item.productName}, ${variantLabel(item)}`} disabled={busy || item.quantity <= 1}

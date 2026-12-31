@@ -1,7 +1,8 @@
-"use client";
-import { SearchX } from "lucide-react";
-import { ErrorState } from "@/components/errorState";
+import type { Metadata } from "next";
+import { NotFoundView } from "@/components/notFoundView";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
-  return <ErrorState code="Error 404" icon={SearchX} title="Page not found" message="The page you're looking for doesn't exist or has moved." />;
+  return <NotFoundView />;
 }

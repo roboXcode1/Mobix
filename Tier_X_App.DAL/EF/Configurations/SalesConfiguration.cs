@@ -104,4 +104,35 @@ namespace Tier_X_App.DAL.EF.Configurations
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }
+
+    public class RefundRequestConfiguration : IEntityTypeConfiguration<RefundRequest>
+    {
+        public void Configure(EntityTypeBuilder<RefundRequest> builder)
+        {
+            builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(30);
+
+            builder.HasIndex(r => r.PaymentId);
+
+            // Only one Pending request per payment
+            builder.HasIndex(r => r.PaymentId, "IX_refund_requests_PaymentId_Pending")
+                .IsUnique()
+                .HasFilter("[Status] = N'Pending'");
+
+            builder.HasOne(r => r.Payment)
+                .WithMany()
+                .HasForeignKey(r => r.PaymentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // SQL Server refuses SET NULL on two links to one table, so EmployeeService clears these itself
+            builder.HasOne(r => r.RequestedByEmployee)
+                .WithMany()
+                .HasForeignKey(r => r.RequestedByEmployeeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(r => r.ReviewedByEmployee)
+                .WithMany()
+                .HasForeignKey(r => r.ReviewedByEmployeeId)
+                .OnDelete(DeleteBehavior.Restrict);
+        }
+    }
 }

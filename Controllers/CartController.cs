@@ -25,14 +25,14 @@ namespace Mobix.Controllers
         public async Task<IActionResult> AddItem([FromBody] AddCartItemDto dto) =>
             Ok(await _cartService.AddItem(HttpContext.CurrentUser().Id, dto));
 
-        [HttpPatch("items/{cartItemId}")]
+        [HttpPatch("items/{cartItemId:int}")]
         public async Task<IActionResult> UpdateItemQuantity(int cartItemId, [FromBody] UpdateCartItemDto dto)
         {
             await _cartService.UpdateItemQuantity(HttpContext.CurrentUser().Id, cartItemId, dto);
             return NoContent();
         }
 
-        [HttpDelete("items/{cartItemId}")]
+        [HttpDelete("items/{cartItemId:int}")]
         public async Task<IActionResult> RemoveItem(int cartItemId)
         {
             await _cartService.RemoveItem(HttpContext.CurrentUser().Id, cartItemId);

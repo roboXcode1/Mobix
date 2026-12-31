@@ -20,7 +20,7 @@ namespace Mobix.Controllers
         [HttpGet]
         public async Task<IActionResult> GetCompanies() => Ok(await _companyService.GetCompanies());
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         public async Task<IActionResult> GetCompanyById(int id) => Ok(await _companyService.GetCompanyById(id));
 
         // No attribute: the service allows the very first one without a login
@@ -31,7 +31,7 @@ namespace Mobix.Controllers
             return CreatedAtAction(nameof(GetCompanyById), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}")]
+        [HttpPatch("{id:int}")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> UpdateCompany(int id, [FromBody] UpdateCompanyDto dto)
         {
@@ -39,7 +39,7 @@ namespace Mobix.Controllers
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> DeleteCompany(int id)
         {

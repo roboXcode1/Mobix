@@ -12,7 +12,7 @@ function Employees() {
   const employees = useLoad(() => employeeService.list());
   return (
     <>
-      <PageHeader title="Employees" note="People who work at your branch.">
+      <PageHeader note="People who work at your branch.">
         <FormButton label="Add employee" title="Add employee" submit="Add employee" success="Employee added" onDone={employees.reload} fields={[
           { name: "name", label: "Name", maxLength: LIMITS.name },
           { name: "email", label: "Email", type: "email", maxLength: LIMITS.email, autoComplete: "off" },

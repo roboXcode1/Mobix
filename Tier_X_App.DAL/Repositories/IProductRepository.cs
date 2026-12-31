@@ -5,7 +5,7 @@ namespace Tier_X_App.DAL.Repositories
     public interface IProductRepository
     {
         // Products come with their brand, category, variants and each variant's stock per branch
-        Task<IEnumerable<Product>> GetProducts();
+        Task<IEnumerable<Product>> GetProducts(bool includeInactive);
         Task<Product?> GetProductById(int id);
         Task<IEnumerable<Product>> SearchProducts(string? keyword, int? brandId, int? categoryId);
         Task<int> CountProducts();

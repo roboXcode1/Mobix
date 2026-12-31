@@ -32,6 +32,13 @@ namespace Tier_X_App.DAL.Model
         BankTransfer
     }
 
+    public enum RefundRequestStatus
+    {
+        Pending,
+        Approved,
+        Rejected
+    }
+
     public enum PaymentStatus
     {
         Pending,

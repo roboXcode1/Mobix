@@ -11,6 +11,7 @@ namespace Tier_X_App.BLL.Services
         private readonly IEmployeeRepository _repo;
         private readonly IApplicationUserRepository _userRepo;
         private readonly IBranchRepository _branchRepo;
+        private readonly IRefundRequestRepository _refundRepo;
         private readonly IAuthService _authService;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IMapper _mapper;
@@ -19,6 +20,7 @@ namespace Tier_X_App.BLL.Services
             IEmployeeRepository repo,
             IApplicationUserRepository userRepo,
             IBranchRepository branchRepo,
+            IRefundRequestRepository refundRepo,
             IAuthService authService,
             IUnitOfWork unitOfWork,
             IMapper mapper)
@@ -26,6 +28,7 @@ namespace Tier_X_App.BLL.Services
             _repo = repo;
             _userRepo = userRepo;
             _branchRepo = branchRepo;
+            _refundRepo = refundRepo;
             _authService = authService;
             _unitOfWork = unitOfWork;
             _mapper = mapper;
@@ -82,8 +85,12 @@ namespace Tier_X_App.BLL.Services
             if (IsManager(existing.Designation) && !await HasAnotherManager(existing))
                 throw new ConflictException("This is the branch's only Branch Manager. Add another one first");
 
-            // Their sales stay, with EmployeeId cleared by the database
-            await _repo.DeleteEmployee(existing);
+            await _unitOfWork.InTransaction(async () =>
+            {
+                await _refundRepo.ClearEmployee(existing.Id);
+                // Their sales stay, with EmployeeId cleared by the database
+                await _repo.DeleteEmployee(existing);
+            });
         }
 
         private async Task<EmployeeDto> Create(string name, string email, string password, string? phone, int branchId, string designation)

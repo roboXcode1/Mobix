@@ -28,14 +28,18 @@ namespace Tier_X_App.BLL.Services
             _mapper = mapper;
         }
 
-        public async Task<List<ProductDto>> GetProducts()
+        public async Task<List<ProductDto>> GetProducts(bool includeInactive)
         {
-            return _mapper.Map<List<ProductDto>>(await _repo.GetProducts());
+            return _mapper.Map<List<ProductDto>>(await _repo.GetProducts(includeInactive));
         }
 
-        public async Task<ProductDto> GetProductById(int id)
+        public async Task<ProductDto> GetProductById(int id, bool includeInactive)
         {
-            return _mapper.Map<ProductDto>(await Find(id));
+            var product = await Find(id);
+            if (!product.IsActive && !includeInactive)
+                throw new NotFoundException("Product not found");
+
+            return _mapper.Map<ProductDto>(product);
         }
 
         public async Task<List<ProductDto>> SearchProducts(string? keyword, int? brandId, int? categoryId)
@@ -66,7 +70,7 @@ namespace Tier_X_App.BLL.Services
             }
 
             await _repo.CreateProduct(product);
-            return await GetProductById(product.Id);
+            return await GetProductById(product.Id, true);
         }
 
         public async Task UpdateProduct(int id, UpdateProductDto dto)
@@ -75,6 +79,13 @@ namespace Tier_X_App.BLL.Services
             await Validate(dto);
 
             Apply(existing, dto);
+            await _repo.UpdateProduct(existing);
+        }
+
+        public async Task SetActive(int id, bool isActive)
+        {
+            var existing = await Find(id);
+            existing.IsActive = isActive;
             await _repo.UpdateProduct(existing);
         }
 

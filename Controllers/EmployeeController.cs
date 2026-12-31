@@ -35,7 +35,7 @@ namespace Mobix.Controllers
         public async Task<IActionResult> GetMyBranchEmployees() =>
             Ok(await _employeeService.GetEmployeesByBranchId(HttpContext.CurrentBranchId()));
 
-        [HttpGet("{id}")]
+        [HttpGet("{id:int}")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> GetEmployeeById(int id) =>
             Ok(await _employeeService.GetEmployee(id, HttpContext.CurrentBranchId()));
@@ -48,7 +48,7 @@ namespace Mobix.Controllers
             return CreatedAtAction(nameof(GetEmployeeById), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}/designation")]
+        [HttpPatch("{id:int}/designation")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> UpdateDesignation(int id, [FromBody] UpdateDesignationDto dto)
         {
@@ -56,7 +56,7 @@ namespace Mobix.Controllers
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
         [BranchManagerAuthorizer]
         public async Task<IActionResult> DeleteEmployee(int id)
         {

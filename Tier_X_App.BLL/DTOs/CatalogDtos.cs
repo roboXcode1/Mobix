@@ -51,6 +51,7 @@ namespace Tier_X_App.BLL.DTOs
         public decimal MaxPrice { get; set; }
         public int TotalAvailableStock { get; set; }
         public bool IsAvailable { get; set; }
+        public bool IsActive { get; set; }
         public List<ProductVariantDto> Variants { get; set; } = new();
     }
 
@@ -82,6 +83,12 @@ namespace Tier_X_App.BLL.DTOs
         [Required]
         [MinLength(1, ErrorMessage = "A product needs at least one variant")]
         public List<ProductVariantFieldsDto> Variants { get; set; } = new();
+    }
+
+    public class UpdateProductActiveDto
+    {
+        [Required(ErrorMessage = "IsActive is required")]
+        public bool? IsActive { get; set; }
     }
 
     public class BranchStockDto

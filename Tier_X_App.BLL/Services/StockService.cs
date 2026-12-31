@@ -30,9 +30,9 @@ namespace Tier_X_App.BLL.Services
             return _mapper.Map<List<StockDto>>(await _repo.GetStocksByBranchId(branchId));
         }
 
-        public async Task<List<StockDto>> GetStocksByProductId(int productId)
+        public async Task<List<StockDto>> GetStocksByProductId(int productId, bool includeInactive)
         {
-            return _mapper.Map<List<StockDto>>(await _repo.GetStocksByProductId(productId));
+            return _mapper.Map<List<StockDto>>((await _repo.GetStocksByProductId(productId)).Where(s => includeInactive || s.ProductVariant!.Product!.IsActive));
         }
 
         public async Task<List<StockDto>> GetLowStocksByBranchId(int branchId, int threshold = 5)

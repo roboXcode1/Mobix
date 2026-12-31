@@ -23,6 +23,10 @@ namespace Tier_X_App.BLL.Services
                 throw new ForbiddenException("Forbidden: Branch Manager access required");
         }
 
+        // Every other designation is a Sales Employee
+        public static bool IsSalesEmployee(UserDto user) =>
+            user.Role == nameof(UserRole.Employee) && !IsBranchManager(user);
+
         // Customers see only their own orders, employees only their branch's
         internal static bool CanSee(UserDto user, Order order) =>
             user.Role == nameof(UserRole.Customer) ? order.CustomerId == user.Id : order.BranchId == user.BranchId;

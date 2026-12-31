@@ -14,6 +14,7 @@ namespace Mobix.Tests
     {
         private const string Password = "test-password-1";
         private readonly string _connectionString = LocalDb.NewConnectionString();
+        private readonly string _uploads = Path.Combine(Path.GetTempPath(), $"MobixTests_{Guid.NewGuid():N}");
         private int _sequence;
 
         public int BranchId { get; private set; }
@@ -26,6 +27,7 @@ namespace Mobix.Tests
         {
             builder.UseEnvironment("Development");
             builder.UseSetting("ConnectionStrings:AppDbContext", _connectionString);
+            builder.UseSetting("Uploads:Path", _uploads);
         }
 
         public async Task InitializeAsync()
@@ -65,6 +67,8 @@ namespace Mobix.Tests
             }
 
             await base.DisposeAsync();
+            if (Directory.Exists(_uploads))
+                Directory.Delete(_uploads, true);
         }
 
         public async Task<HttpClient> LogIn(string email)
@@ -81,6 +85,25 @@ namespace Mobix.Tests
             var user = await Created(CreateClient(), "/api/Auth/register",
                 new { name = "Customer", email, password = Password });
             return (await LogIn(email), user.GetProperty("user").GetProperty("id").GetString()!);
+        }
+
+        // A signed-in employee of the main branch, or of the second one
+        public async Task<(HttpClient Client, int EmployeeId)> NewEmployee(string designation, bool otherBranch = false)
+        {
+            var email = $"staff{Interlocked.Increment(ref _sequence)}@example.test";
+            var employee = await Created(Manager, "/api/Employee", new { name = $"Staff {email}", email, password = Password, designation });
+            var id = employee.GetProperty("id").GetInt32();
+
+            if (otherBranch)
+            {
+                // The API only adds staff to the manager's own branch
+                using var scope = Services.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                db.Employees.Single(e => e.Id == id).BranchId = OtherBranchId;
+                await db.SaveChangesAsync();
+            }
+
+            return (await LogIn(email), id);
         }
 
         // A new product with one variant, stocked in the main branch

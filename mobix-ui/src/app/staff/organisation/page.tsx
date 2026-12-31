@@ -4,7 +4,7 @@ import { FormButton } from "@/components/form";
 import { Gate } from "@/components/gate";
 import { useLoad } from "@/components/hooks";
 import { branchFields, companyFields, readBranch, readCompany } from "@/components/organisationForms";
-import { ConfirmButton, Load, PageHeader, TableCard } from "@/components/ui";
+import { ConfirmButton, Load, TableCard } from "@/components/ui";
 
 function Organisation() {
   const page = useLoad(async () => {
@@ -15,7 +15,6 @@ function Organisation() {
     <Load from={page}>
       {({ companies, branches }) => (
         <>
-          <PageHeader title="Company and branches" />
           <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-semibold">Branches</h2>
             <FormButton label="Add branch" title="Add branch" submit="Add branch" success="Branch added" fields={branchFields(companies)} onSubmit={(v) => branchService.save(null, readBranch(v))} onDone={page.reload} /></div>
           <TableCard>

@@ -28,6 +28,10 @@ namespace Tier_X_App.BLL.Services
             [OrderStatus.Shipped] = [OrderStatus.Delivered]
         };
 
+        // Sales Employees can only move an order forward; closing one is for a Branch Manager
+        private static readonly OrderStatus[] SalesEmployeeStatuses =
+            [OrderStatus.Confirmed, OrderStatus.Processing, OrderStatus.Shipped, OrderStatus.Delivered];
+
         public OrderService(
             IOrderRepository orderRepo,
             ICartRepository cartRepo,
@@ -71,6 +75,22 @@ namespace Tier_X_App.BLL.Services
         public async Task<List<OrderDto>> GetOrdersByBranchId(int branchId)
         {
             return _mapper.Map<List<OrderDto>>(await _orderRepo.GetOrdersByBranchId(branchId));
+        }
+
+        public async Task<MySalesDto> GetMySales(UserDto actor, string? period)
+        {
+            if (actor.EmployeeId == null || actor.BranchId == null)
+                throw new ForbiddenException("Only employees have in-store sales");
+
+            var since = ShopCalendar.StartOf(period, DateTime.UtcNow);
+            var orders = _mapper.Map<List<OrderDto>>(await _orderRepo.GetSalesByEmployeeId(actor.EmployeeId.Value, actor.BranchId.Value, since));
+
+            return new MySalesDto
+            {
+                OrderCount = orders.Count,
+                TotalSales = SalesTotals.WithoutRefunds(orders),
+                Orders = orders
+            };
         }
 
         public async Task<OrderDto> Checkout(string customerId, CheckoutDto dto)
@@ -128,9 +148,21 @@ namespace Tier_X_App.BLL.Services
                     throw new NotFoundException("Customer not found");
             }
 
+            if (dto.PaymentMethod == null && !string.IsNullOrWhiteSpace(dto.TransactionId))
+                throw new BadRequestException("Payment method is required with a transaction ID");
+
+            Payment? payment = null;
+            if (dto.PaymentMethod != null)
+            {
+                var (method, transactionId) = await PaymentRules.Read(_paymentRepo, dto.PaymentMethod, dto.TransactionId);
+                payment = new Payment { PaymentMethod = method, TransactionId = transactionId, Status = PaymentStatus.Paid };
+            }
+
             var order = new Order
             {
                 CustomerId = customerId,
+                WalkInName = string.IsNullOrWhiteSpace(dto.CustomerName) ? null : dto.CustomerName.Trim(),
+                WalkInPhone = string.IsNullOrWhiteSpace(dto.CustomerPhone) ? null : dto.CustomerPhone.Trim(),
                 BranchId = branchId,
                 EmployeeId = employee.Id,
                 ShippingAddress = string.IsNullOrWhiteSpace(dto.ShippingAddress) ? null : dto.ShippingAddress.Trim(),
@@ -138,19 +170,39 @@ namespace Tier_X_App.BLL.Services
                 Status = OrderStatus.Delivered
             };
 
+            // A JSON list can hold null
+            if (dto.Items?.Any(i => i == null) == true)
+                throw new BadRequestException("An order item cannot be empty");
+
             var lines = (dto.Items ?? []).Select(i => (i.ProductVariantId, i.Quantity)).ToList();
-            await _unitOfWork.InTransaction(() => Place(order, lines));
+            await _unitOfWork.InTransaction(async () =>
+            {
+                await Place(order, lines);
+
+                if (dto.ExpectedTotal is decimal expected && expected != order.TotalAmount)
+                    throw new ConflictException($"Prices have changed. The total is now {order.TotalAmount:0.00}. Check the sale and try again");
+
+                if (payment != null)
+                {
+                    payment.OrderId = order.Id;
+                    payment.Amount = order.TotalAmount;
+                    payment.PaidAt = DateTime.UtcNow;
+                    await _paymentRepo.CreatePayment(payment);
+                }
+            });
 
             return _mapper.Map<OrderDto>(await Find(order.Id));
         }
 
-        public async Task UpdateOrderStatus(int orderId, UpdateOrderStatusDto dto, int employeeBranchId)
+        public async Task UpdateOrderStatus(int orderId, UpdateOrderStatusDto dto, UserDto actor)
         {
             var newStatus = EnumText.Parse<OrderStatus>(dto.Status, "order status");
             var order = await Find(orderId);
 
-            if (order.BranchId != employeeBranchId)
+            if (order.BranchId != actor.BranchId)
                 throw new ForbiddenException("You can only process orders for your assigned branch");
+            if (Access.IsSalesEmployee(actor) && !SalesEmployeeStatuses.Contains(newStatus))
+                throw new ForbiddenException($"Forbidden: only a Branch Manager can set an order to '{newStatus}'");
 
             if (!AllowedTransitions.TryGetValue(order.Status, out var validNext) || !validNext.Contains(newStatus))
                 throw new ConflictException($"Cannot change order status from '{order.Status}' to '{newStatus}'");
@@ -214,6 +266,9 @@ namespace Tier_X_App.BLL.Services
             {
                 if (!variants.TryGetValue(variantId, out var variant))
                     throw new NotFoundException($"Product variant {variantId} not found");
+
+                if (!variant.Product!.IsActive)
+                    throw new ConflictException($"'{variant.Product.Name}' is no longer sold");
 
                 var quantity = (int)total;
                 if (!await _stockRepo.TryDeductStock(variantId, order.BranchId, quantity))

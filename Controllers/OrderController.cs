@@ -45,19 +45,25 @@ namespace Mobix.Controllers
         public async Task<IActionResult> GetBranchOrders() =>
             Ok(await _orderService.GetOrdersByBranchId(HttpContext.CurrentBranchId()));
 
-        [HttpGet("{id}")]
+        // In-store sales of the signed-in employee. Period: today, 7days or 30days
+        [HttpGet("my-sales")]
+        [RoleAuthorizer("Employee")]
+        public async Task<IActionResult> GetMySales([FromQuery] string period = "today") =>
+            Ok(await _orderService.GetMySales(HttpContext.CurrentUser(), period));
+
+        [HttpGet("{id:int}")]
         public async Task<IActionResult> GetOrderById(int id) =>
             Ok(await _orderService.GetOrder(id, HttpContext.CurrentUser()));
 
-        [HttpPatch("{id}/status")]
+        [HttpPatch("{id:int}/status")]
         [RoleAuthorizer("Employee")]
         public async Task<IActionResult> UpdateOrderStatus(int id, [FromBody] UpdateOrderStatusDto dto)
         {
-            await _orderService.UpdateOrderStatus(id, dto, HttpContext.CurrentBranchId());
+            await _orderService.UpdateOrderStatus(id, dto, HttpContext.CurrentUser());
             return NoContent();
         }
 
-        [HttpPatch("{id}/cancel")]
+        [HttpPatch("{id:int}/cancel")]
         [RoleAuthorizer("Customer")]
         public async Task<IActionResult> CancelOrder(int id)
         {

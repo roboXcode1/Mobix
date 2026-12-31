@@ -8,3 +8,6 @@ obj/
 *.sln.docstates
 *.cache
 .vscode/
+
+## Uploaded product pictures
+App_Data/

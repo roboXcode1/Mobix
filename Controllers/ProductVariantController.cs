@@ -19,29 +19,29 @@ namespace Mobix.Controllers
 
         [HttpGet]
         public async Task<IActionResult> GetVariants([FromQuery] int? productId) =>
-            Ok(await _variantService.GetVariants(productId));
+            Ok(await _variantService.GetVariants(productId, await HttpContext.IsEmployee()));
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetVariantById(int id) => Ok(await _variantService.GetVariantById(id));
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetVariantById(int id) => Ok(await _variantService.GetVariantById(id, await HttpContext.IsEmployee()));
 
         [HttpPost]
-        [RoleAuthorizer("Employee")]
+        [BranchManagerAuthorizer]
         public async Task<IActionResult> CreateVariant([FromBody] CreateProductVariantDto dto)
         {
             var result = await _variantService.CreateVariant(dto);
             return CreatedAtAction(nameof(GetVariantById), new { id = result.Id }, result);
         }
 
-        [HttpPatch("{id}")]
-        [RoleAuthorizer("Employee")]
+        [HttpPatch("{id:int}")]
+        [BranchManagerAuthorizer]
         public async Task<IActionResult> UpdateVariant(int id, [FromBody] UpdateProductVariantDto dto)
         {
             await _variantService.UpdateVariant(id, dto);
             return NoContent();
         }
 
-        [HttpDelete("{id}")]
-        [RoleAuthorizer("Employee")]
+        [HttpDelete("{id:int}")]
+        [BranchManagerAuthorizer]
         public async Task<IActionResult> DeleteVariant(int id)
         {
             await _variantService.DeleteVariant(id);
